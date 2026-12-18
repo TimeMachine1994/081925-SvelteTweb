@@ -128,8 +128,11 @@ export async function createMuxLiveStream(
  *   `slideshow:{memorialId}` for Slideshow Maker uploads (ignored by the webhook).
  * @param corsOrigin - origin allowed to PUT to the upload URL (our own site)
  * @param options.mp4Support - request MP4 downloads (default true). Mux
- *   rejects the deprecated `mp4_support: 'standard'` on basic-quality assets,
- *   so Slideshow Maker uploads (already downloaded locally) pass false.
+ *   rejects the deprecated `mp4_support: 'standard'` on basic-quality assets
+ *   (the account default for uploads), so these uploads are created as
+ *   `plus` quality — keeping the same `high.mp4` download + webhook flow live
+ *   recordings use. Slideshow Maker uploads (already downloaded locally) pass
+ *   false and stay basic.
  */
 export async function createMuxDirectUpload(
 	passthrough: string,
@@ -147,7 +150,7 @@ export async function createMuxDirectUpload(
 				// `playback_policy` is deprecated in the Mux API.
 				playback_policies: ['public'],
 				// Enable MP4 downloads — matches createMuxLiveStream()
-				...(mp4Support ? { mp4_support: 'standard' as const } : {}),
+				...(mp4Support ? { mp4_support: 'standard' as const, video_quality: 'plus' as const } : {}),
 				passthrough
 			}
 		});
