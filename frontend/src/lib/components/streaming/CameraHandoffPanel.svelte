@@ -278,9 +278,15 @@ readiness checklist and a Larix Broadcaster setup QR for the phone.
 						screen in between, and it stays one recording.
 					</li>
 				</ol>
-				<p class="mt-2 text-xs font-medium text-red-700">
-					Never run both devices at once — only one can stream to this key.
-				</p>
+				<ul class="mt-2 flex list-disc flex-col gap-1 pl-5 text-xs font-medium text-red-700">
+					<li>
+						Both devices must send the <strong>same resolution and frame rate</strong> (Larix is set
+						to 1080p, 30 fps — set OBS to 1920×1080, 30 fps). In testing, Mux dropped a 720p device joining
+						a 1080p stream and ended the broadcast.
+					</li>
+					<li>Never run both devices at once — only one can stream to this key.</li>
+					<li>After a stream fully ends, wait about 30 seconds before going live again.</li>
+				</ul>
 			</div>
 		</div>
 	{/if}

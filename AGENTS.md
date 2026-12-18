@@ -44,6 +44,7 @@
 ## Camera handoff (encoder ⇄ phone)
 
 - Mux accepts one RTMP(S)/SRT feed per stream key and no browser/WebRTC ingest. A "hard handoff" = stop one device, start the other on the same key within the live stream's `reconnect_window` (60 s). Mux shows the stand-by slate in between and keeps one recording.
+- Verified live on production (Dec 2026): same-resolution handoffs keep one Mux asset and viewers see the stand-by slate, then the new device, without a refresh. A device joining at a DIFFERENT resolution (720p into a 1080p stream) is dropped by Mux and the stream ends — both devices must match (Larix preset is 1080p30). Reconnecting a few seconds after a stream went idle can also be dropped; wait ~30 s.
 - Per-livestream UI: `$lib/components/streaming/CameraHandoffPanel.svelte` (inside `StreamCard`), backed by `GET/POST /api/admin/streams/[streamId]/handoff`. Larix Broadcaster setup links come from `$lib/utils/larix.ts`.
 - A Mux `video.live_stream.disconnected` webhook must NOT end a stream — only `idle` does. All live-stream state transitions live in `$lib/server/muxLiveEvents.ts` (unit-tested); keep the webhook using it.
 - New live streams get `reconnect_slate_url = STANDBY_SLATE_URL` (`$lib/server/mux.ts`), served from `frontend/static/mux/standby-slate.png`. Keep that file reachable at `https://tributestream.com/mux/standby-slate.png`; Mux downloads it when recording starts. Older streams are prepared with the panel's "Set up" button.
