@@ -25,7 +25,8 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
 	try {
 		const { uploadId, url: uploadUrl } = await createMuxDirectUpload(
 			`slideshow:${memorialId}`,
-			url.origin
+			url.origin,
+			{ mp4Support: false }
 		);
 		return json({ uploadId, uploadUrl });
 	} catch (err) {

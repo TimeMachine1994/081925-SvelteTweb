@@ -127,8 +127,15 @@ export async function createMuxLiveStream(
  *   event ordering: our Firestore stream ID for premiere streams, or
  *   `slideshow:{memorialId}` for Slideshow Maker uploads (ignored by the webhook).
  * @param corsOrigin - origin allowed to PUT to the upload URL (our own site)
+ * @param options.mp4Support - request MP4 downloads (default true). Mux
+ *   rejects the deprecated `mp4_support: 'standard'` on basic-quality assets,
+ *   so Slideshow Maker uploads (already downloaded locally) pass false.
  */
-export async function createMuxDirectUpload(passthrough: string, corsOrigin: string) {
+export async function createMuxDirectUpload(
+	passthrough: string,
+	corsOrigin: string,
+	{ mp4Support = true }: { mp4Support?: boolean } = {}
+) {
 	console.log('🎬 [MUX SERVICE] Creating direct upload, passthrough:', passthrough);
 	console.log('🎬 [MUX SERVICE] cors_origin:', corsOrigin);
 
@@ -139,7 +146,8 @@ export async function createMuxDirectUpload(passthrough: string, corsOrigin: str
 				// `playback_policies` (plural) is the current field name;
 				// `playback_policy` is deprecated in the Mux API.
 				playback_policies: ['public'],
-				mp4_support: 'standard', // Enable MP4 downloads — matches createMuxLiveStream()
+				// Enable MP4 downloads — matches createMuxLiveStream()
+				...(mp4Support ? { mp4_support: 'standard' as const } : {}),
 				passthrough
 			}
 		});
