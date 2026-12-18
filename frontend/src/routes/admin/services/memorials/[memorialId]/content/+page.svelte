@@ -2,7 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import MemorialBlockEditor from '$lib/components/admin/memorial-editor/MemorialBlockEditor.svelte';
 	import RecordingPicker from '$lib/components/admin/RecordingPicker.svelte';
-	import { Card, SectionHeader, EmptyState } from '$lib/components/admin/ui';
+	import { Button, Card, SectionHeader, EmptyState } from '$lib/components/admin/ui';
 
 	let { data } = $props();
 	const memorial = $derived(data.memorial);
@@ -40,7 +40,18 @@
 {/if}
 
 <Card class="mb-6">
-	<SectionHeader title="Slideshows" icon="recordings" count={slideshows.length} />
+	<SectionHeader title="Slideshows" icon="recordings" count={slideshows.length}>
+		{#snippet actions()}
+			<Button
+				size="sm"
+				variant="primary"
+				icon="image"
+				href={`/admin/content/slideshow-maker?memorialId=${memorial.id}`}
+			>
+				Make a slideshow
+			</Button>
+		{/snippet}
+	</SectionHeader>
 
 	{#if slideshows.length === 0}
 		<EmptyState

@@ -114,6 +114,14 @@ export const ADMIN_NAV: NavDomain[] = [
 				icon: 'blog',
 				description: 'Blog content management',
 				requiredPermission: { resource: 'blog', action: 'read' }
+			},
+			{
+				id: 'slideshow-maker',
+				label: 'Slideshow Maker',
+				href: '/admin/content/slideshow-maker',
+				icon: 'image',
+				description: 'Turn photos into a video with crossfades',
+				requiredPermission: { resource: 'memorial', action: 'read' }
 			}
 		]
 	},

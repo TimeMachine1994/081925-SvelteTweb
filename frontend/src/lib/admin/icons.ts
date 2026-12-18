@@ -89,6 +89,7 @@ import {
 	AlignCenter,
 	AlignRight,
 	RotateCcw,
+	ArrowDownAZ,
 	type IconProps
 } from '@lucide/svelte';
 import type { Component } from 'svelte';
@@ -97,6 +98,7 @@ export type IconComponent = Component<IconProps>;
 
 export type IconKey =
 	| 'dashboard'
+	| 'sort-name'
 	| 'overview'
 	| 'services'
 	| 'memorials'
@@ -259,6 +261,7 @@ export const ICONS: Record<IconKey, IconComponent> = {
 	'chevron-up': ChevronUp,
 	play: Play,
 	music: Music,
+	'sort-name': ArrowDownAZ,
 	usb: HardDrive,
 	'align-left': AlignLeft,
 	'align-center': AlignCenter,

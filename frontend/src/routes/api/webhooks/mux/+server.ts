@@ -72,6 +72,15 @@ export const POST: RequestHandler = async ({ request }) => {
 		console.log('🔔 [MUX WEBHOOK] Event data:', JSON.stringify(event.data, null, 2));
 
 		// Route to appropriate handler based on event type
+		// Slideshow Maker uploads (passthrough `slideshow:{memorialId}`) aren't
+		// streams; the attach API links them to the memorial directly.
+		const passthrough: unknown =
+			event.data?.passthrough ?? event.data?.new_asset_settings?.passthrough;
+		if (typeof passthrough === 'string' && passthrough.startsWith('slideshow:')) {
+			console.log('🎞️ [MUX WEBHOOK] Slideshow Maker asset event ignored:', event.type);
+			return json({ success: true, received: true, ignored: 'slideshow' });
+		}
+
 		if (LIVE_STREAM_EVENTS.includes(event.type)) {
 			await handleLiveStreamEvent(event);
 			console.log('✅ [MUX WEBHOOK] Webhook processed successfully');

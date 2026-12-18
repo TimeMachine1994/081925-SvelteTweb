@@ -49,3 +49,10 @@
 - A Mux `video.live_stream.disconnected` webhook must NOT end a stream — only `idle` does. All live-stream state transitions live in `$lib/server/muxLiveEvents.ts` (unit-tested); keep the webhook using it.
 - New live streams get `reconnect_slate_url = STANDBY_SLATE_URL` (`$lib/server/mux.ts`), served from `frontend/static/mux/standby-slate.png`. Keep that file reachable at `https://tributestream.com/mux/standby-slate.png`; Mux downloads it when recording starts. Older streams are prepared with the panel's "Set up" button.
 - The Daily.co Video Switcher's Go Live and `POST /api/admin/switcher/broadcast` are disabled (it overwrote `streams/${memorialId}-main`, the real Mux stream). Re-enable only once it pushes RTMP to the memorial's Mux key and stops writing that doc.
+
+## Slideshow Maker (admin)
+
+- `/admin/content/slideshow-maker` (also linked from a memorial's Content tab with `?memorialId=`). Photos → 1080p30 H.264/AAC MP4 with crossfades, blurred-fill framing, fade from/to black and optional music, encoded **in the browser** with WebCodecs via `mediabunny` (pinned). Nothing is uploaded unless the admin presses Attach.
+- Logic: `$lib/slideshow-maker/` — `timeline.ts`/`layout.ts`/`files.ts`/`galleryItem.ts` are pure and unit-tested; `decode.ts`/`compose.ts`/`render.ts` are browser-only. HEIC goes through `heic-to` (LGPL, dynamic `import()` only → separate ~3 MB chunk loaded on demand).
+- Attach: `POST /api/admin/slideshows/upload` (Mux direct upload, passthrough `slideshow:{memorialId}`) then `POST /api/admin/slideshows/attach` (202 until the asset exists) → `appendVideoToGallery()` in `$lib/server/db/repos/memorials.ts` (transactional, idempotent on embed URL; creates a "Tribute Videos" block if needed). The Mux webhook ignores `slideshow:` passthroughs.
+- The older family-facing `/slideshow-generator` (`PhotoSlideshowCreator.svelte`, real-time MediaRecorder → WebM) is separate and unchanged.

@@ -1,5 +1,9 @@
-import type { MemorialBlock } from '$lib/types/memorial-blocks';
-import { createLivestreamBlock } from '$lib/utils/block-utils';
+import type {
+	GalleryVideoItem,
+	MemorialBlock,
+	VideoGalleryConfig
+} from '$lib/types/memorial-blocks';
+import { createLivestreamBlock, createVideoGalleryBlock } from '$lib/utils/block-utils';
 import { adminDb, normalizeDoc, stripUndefined } from './_shared';
 
 const COLLECTION = 'memorials';
@@ -109,6 +113,61 @@ export async function appendLivestreamBlockIfMissing(
 			updatedAt: new Date().toISOString()
 		});
 		return true;
+	});
+}
+
+/**
+ * Appends a video to the memorial's first video-gallery ("Tribute Videos")
+ * block, creating that block if there is none. Idempotent on `embedCode`.
+ * Runs in a transaction so a concurrent block-editor save can't be lost.
+ */
+export async function appendVideoToGallery(
+	memorialId: string,
+	item: Omit<GalleryVideoItem, 'order'>,
+	galleryTitle = 'Tribute Videos'
+): Promise<{ blockId: string; created: boolean; added: boolean } | null> {
+	const ref = adminDb.collection(COLLECTION).doc(memorialId);
+	return adminDb.runTransaction(async (tx) => {
+		const snap = await tx.get(ref);
+		if (!snap.exists) return null;
+		const data = snap.data() || {};
+		const blocks: MemorialBlock[] = Array.isArray(data.contentBlocks) ? data.contentBlocks : [];
+		const now = new Date().toISOString();
+		const index = blocks.findIndex((b) => b.type === 'video-gallery');
+
+		let nextBlocks: MemorialBlock[];
+		let blockId: string;
+		let created = false;
+		if (index === -1) {
+			const block = createVideoGalleryBlock([{ ...item, order: 0 }], blocks.length, galleryTitle);
+			nextBlocks = [...blocks, block];
+			blockId = block.id;
+			created = true;
+		} else {
+			const block = blocks[index];
+			const config = block.config as VideoGalleryConfig;
+			const videos = Array.isArray(config.videos) ? config.videos : [];
+			blockId = block.id;
+			if (videos.some((v) => v.embedCode === item.embedCode)) {
+				return { blockId, created: false, added: false };
+			}
+			nextBlocks = blocks.map((b, i) =>
+				i === index
+					? {
+							...b,
+							updatedAt: now,
+							config: { ...config, videos: [...videos, { ...item, order: videos.length }] }
+						}
+					: b
+			);
+		}
+
+		tx.update(ref, {
+			contentBlocks: nextBlocks,
+			contentBlocksVersion: (data.contentBlocksVersion || 0) + 1,
+			updatedAt: now
+		});
+		return { blockId, created, added: true };
 	});
 }
 

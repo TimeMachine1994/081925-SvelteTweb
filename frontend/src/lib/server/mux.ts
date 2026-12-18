@@ -122,13 +122,14 @@ export async function createMuxLiveStream(
  * PUTs the file to directly (see @mux/upchunk usage in StreamCard.svelte) —
  * this never proxies the file through our server.
  *
- * @param passthroughStreamId - our Firestore stream ID, round-tripped via
- *   Mux's `passthrough` field so the webhook handler can link the resulting
- *   asset back to the right stream without relying on event ordering.
+ * @param passthrough - round-tripped via Mux's `passthrough` field so the
+ *   webhook handler can link the resulting asset back without relying on
+ *   event ordering: our Firestore stream ID for premiere streams, or
+ *   `slideshow:{memorialId}` for Slideshow Maker uploads (ignored by the webhook).
  * @param corsOrigin - origin allowed to PUT to the upload URL (our own site)
  */
-export async function createMuxDirectUpload(passthroughStreamId: string, corsOrigin: string) {
-	console.log('🎬 [MUX SERVICE] Creating direct upload for stream:', passthroughStreamId);
+export async function createMuxDirectUpload(passthrough: string, corsOrigin: string) {
+	console.log('🎬 [MUX SERVICE] Creating direct upload, passthrough:', passthrough);
 	console.log('🎬 [MUX SERVICE] cors_origin:', corsOrigin);
 
 	try {
@@ -139,7 +140,7 @@ export async function createMuxDirectUpload(passthroughStreamId: string, corsOri
 				// `playback_policy` is deprecated in the Mux API.
 				playback_policies: ['public'],
 				mp4_support: 'standard', // Enable MP4 downloads — matches createMuxLiveStream()
-				passthrough: passthroughStreamId
+				passthrough
 			}
 		});
 
@@ -205,6 +206,25 @@ export async function prepareMuxLiveStreamForHandoff(liveStreamId: string) {
 		reconnect_slate_url: STANDBY_SLATE_URL,
 		reconnect_window: Math.max(current.reconnect_window ?? 0, HANDOFF_RECONNECT_WINDOW)
 	});
+}
+
+/**
+ * Look up the asset created from a Mux direct upload. The playback ID exists
+ * as soon as the asset is created (before processing finishes).
+ */
+export async function getMuxUploadAsset(uploadId: string): Promise<{
+	status: string;
+	assetId: string | null;
+	playbackId: string | null;
+}> {
+	const upload = await mux.video.uploads.retrieve(uploadId);
+	if (!upload.asset_id) return { status: upload.status, assetId: null, playbackId: null };
+	const asset = await mux.video.assets.retrieve(upload.asset_id);
+	return {
+		status: upload.status,
+		assetId: upload.asset_id,
+		playbackId: asset.playback_ids?.find((p) => p.policy === 'public')?.id ?? null
+	};
 }
 
 /**
