@@ -147,6 +147,14 @@ export const ADMIN_NAV: NavDomain[] = [
 				requiredPermission: { resource: 'system', action: 'read' }
 			},
 			{
+				id: 'admin-logins',
+				label: 'Admin Logins',
+				href: '/admin/system/admin-logins',
+				icon: 'private',
+				description: 'Email + password sign-in for admins (super admins only)',
+				requiredPermission: { resource: 'system', action: 'update' }
+			},
+			{
 				id: 'wiki',
 				label: 'Wiki',
 				href: '/admin/wiki',

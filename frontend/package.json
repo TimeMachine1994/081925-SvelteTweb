@@ -42,7 +42,8 @@
 		"test:emulator": "firebase emulators:start --only auth,firestore",
 		"audit:links:prod": "node scripts/link-audit.js https://www.tributestream.com",
 		"create-admin": "node scripts/create-admin.js",
-		"seed:dev-users": "node scripts/seed-dev-users.js"
+		"seed:dev-users": "node scripts/seed-dev-users.js",
+		"admin:set-login": "node scripts/set-admin-login.mjs"
 	},
 	"devDependencies": {
 		"@eslint/compat": "^1.2.5",

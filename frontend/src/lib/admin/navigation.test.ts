@@ -77,8 +77,16 @@ describe('getAccessibleNav', () => {
 	});
 
 	it('shows every read item, including recordings, to read-only admins', () => {
-		const all = ADMIN_NAV.flatMap((d) => d.items.map((i) => i.id));
-		expect(ids('readonly_admin')).toEqual(all);
-		expect(all).toContain('recordings');
+		const readItems = ADMIN_NAV.flatMap((d) =>
+			d.items.filter((i) => i.requiredPermission?.action !== 'update').map((i) => i.id)
+		);
+		expect(ids('readonly_admin')).toEqual(readItems);
+		expect(readItems).toContain('recordings');
+	});
+
+	it('shows Admin Logins to super admins only', () => {
+		expect(ids('super_admin')).toContain('admin-logins');
+		expect(ids('content_admin')).not.toContain('admin-logins');
+		expect(ids('readonly_admin')).not.toContain('admin-logins');
 	});
 });
