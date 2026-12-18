@@ -30,6 +30,7 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
 		return json({ uploadId, uploadUrl });
 	} catch (err) {
 		console.error('❌ [SLIDESHOW] Failed to create Mux upload:', err);
-		return json({ error: 'Could not start the upload' }, { status: 502 });
+		const detail = err instanceof Error ? err.message : String(err);
+		return json({ error: `Could not start the upload: ${detail}` }, { status: 502 });
 	}
 };

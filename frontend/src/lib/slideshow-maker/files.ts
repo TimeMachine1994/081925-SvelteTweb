@@ -22,5 +22,6 @@ export function slideshowFileName(title: string): string {
 		.replace(/[^a-z0-9]+/g, '-')
 		.replace(/^-+|-+$/g, '')
 		.slice(0, 80);
-	return slug ? `${slug}-slideshow.mp4` : 'slideshow.mp4';
+	if (!slug) return 'slideshow.mp4';
+	return /(^|-)slideshow$/.test(slug) ? `${slug}.mp4` : `${slug}-slideshow.mp4`;
 }

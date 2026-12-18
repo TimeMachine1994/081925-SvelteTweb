@@ -25,5 +25,6 @@ describe('slideshowFileName', () => {
 		);
 		expect(slideshowFileName('José  Núñez!')).toBe('jose-nunez-slideshow.mp4');
 		expect(slideshowFileName('  ')).toBe('slideshow.mp4');
+		expect(slideshowFileName('Handoff Test Slideshow')).toBe('handoff-test-slideshow.mp4');
 	});
 });
