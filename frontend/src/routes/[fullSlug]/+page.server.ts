@@ -219,11 +219,14 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		// Check if user has permission to view private memorial content
 		const userId = locals.user?.uid;
 		const userRole = locals.user?.role;
+		// `!!userId` matters: a memorial with no owner/funeral director has
+		// undefined uids, which would otherwise equal an anonymous visitor's
+		// undefined uid and expose private content.
 		const hasPermission =
 			memorial.isPublic === true ||
 			userRole === 'admin' ||
-			memorialData.ownerUid === userId ||
-			memorialData.funeralDirectorUid === userId;
+			(!!userId &&
+				(memorialData.ownerUid === userId || memorialData.funeralDirectorUid === userId));
 
 		console.log('🔒 [MEMORIAL_PAGE] Permission check:', {
 			isPublic: memorial.isPublic,
