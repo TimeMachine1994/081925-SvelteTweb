@@ -1,3 +1,5 @@
+import type { MemorialBlock } from '$lib/types/memorial-blocks';
+import { createLivestreamBlock } from '$lib/utils/block-utils';
 import { adminDb, normalizeDoc, stripUndefined } from './_shared';
 
 const COLLECTION = 'memorials';
@@ -80,6 +82,34 @@ export async function listWithMainServiceBetween(
 		});
 	}
 	return [...byId.values()];
+}
+
+/**
+ * Appends a livestream content block for `streamId` unless one already
+ * references it. Runs in a transaction so a concurrent block-editor save
+ * can't be overwritten. Returns true if a block was added.
+ */
+export async function appendLivestreamBlockIfMissing(
+	memorialId: string,
+	streamId: string
+): Promise<boolean> {
+	const ref = adminDb.collection(COLLECTION).doc(memorialId);
+	return adminDb.runTransaction(async (tx) => {
+		const snap = await tx.get(ref);
+		if (!snap.exists) return false;
+		const data = snap.data() || {};
+		const blocks: MemorialBlock[] = Array.isArray(data.contentBlocks) ? data.contentBlocks : [];
+		const referenced = blocks.some(
+			(b) => b.type === 'livestream' && (b.config as { streamId?: string })?.streamId === streamId
+		);
+		if (referenced) return false;
+		tx.update(ref, {
+			contentBlocks: [...blocks, createLivestreamBlock(streamId, blocks.length)],
+			contentBlocksVersion: (data.contentBlocksVersion || 0) + 1,
+			updatedAt: new Date().toISOString()
+		});
+		return true;
+	});
 }
 
 /**

@@ -4,6 +4,13 @@ import Stripe from 'stripe';
 import { adminDb, FieldValue } from '$lib/server/firebase';
 import { getInvoice } from '$lib/server/db/repos/invoices';
 import { applyInvoicePaid } from '$lib/server/invoicePayments';
+import { ensureMainLivestream } from '$lib/server/livestreamProvisioning';
+import {
+	sendPaymentConfirmationEmail as sendPaymentConfirmationEmailDirect,
+	sendPaymentFailureEmail as sendPaymentFailureEmailDirect,
+	sendPaymentActionRequiredEmail,
+	type PaymentEmailData
+} from '$lib/server/email';
 import { Timestamp } from 'firebase-admin/firestore';
 import { env } from '$env/dynamic/private';
 
@@ -157,7 +164,10 @@ async function handleCheckoutSuccess(session: Stripe.Checkout.Session) {
 
 		console.log('✅ [WEBHOOK] User payment status updated:', uid);
 
-		// 3. Send confirmation email
+		// 3. Make sure the main service has an RTMP stream + block (never throws)
+		await ensureMainLivestream(memorialId, { trigger: 'stripe_checkout' });
+
+		// 4. Send confirmation email
 		await sendConfirmationEmail({
 			memorialId,
 			checkoutSessionId: session.id,
@@ -258,6 +268,8 @@ async function handlePaymentSuccess(paymentIntent: Stripe.PaymentIntent) {
 			});
 		}
 
+		await ensureMainLivestream(memorialId, { trigger: 'stripe_payment_intent' });
+
 		await sendConfirmationEmail({
 			memorialId,
 			paymentIntentId: paymentIntent.id,
@@ -347,49 +359,61 @@ async function handlePaymentActionRequired(paymentIntent: Stripe.PaymentIntent) 
 	}
 }
 
-async function sendConfirmationEmail(data: any) {
-	try {
-		const response = await fetch('/api/send-confirmation-email', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(data)
-		});
+// These call the email module directly. They previously did
+// `fetch('/api/send-…')`, which throws on the server (relative URL), so no
+// payment emails were ever sent from the webhook.
+type WebhookEmailData = {
+	memorialId: string;
+	paymentIntentId?: string | null;
+	checkoutSessionId?: string;
+	customerEmail?: string | null;
+	lovedOneName?: string | null;
+	amount?: number;
+	failureReason?: string;
+	nextActionUrl?: string | null;
+};
 
-		if (!response.ok) {
-			throw new Error(`Email service failed: ${response.statusText}`);
-		}
+function toPaymentEmailData(data: WebhookEmailData): PaymentEmailData | null {
+	if (!data.customerEmail) {
+		console.warn('⚠️ [WEBHOOK] No customer email — skipping payment email for', data.memorialId);
+		return null;
+	}
+	return {
+		memorialId: data.memorialId,
+		paymentIntentId: data.paymentIntentId || data.checkoutSessionId || 'N/A',
+		customerEmail: data.customerEmail,
+		lovedOneName: data.lovedOneName || 'your loved one',
+		amount: data.amount,
+		failureReason: data.failureReason,
+		nextActionUrl: data.nextActionUrl || undefined
+	};
+}
+
+async function sendConfirmationEmail(data: WebhookEmailData) {
+	const email = toPaymentEmailData(data);
+	if (!email) return;
+	try {
+		await sendPaymentConfirmationEmailDirect({ ...email, paymentDate: new Date() });
 	} catch (error) {
 		console.error('Failed to send confirmation email:', error);
 	}
 }
 
-async function sendPaymentFailureEmail(data: any) {
+async function sendPaymentFailureEmail(data: WebhookEmailData) {
+	const email = toPaymentEmailData(data);
+	if (!email) return;
 	try {
-		const response = await fetch('/api/send-failure-email', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(data)
-		});
-
-		if (!response.ok) {
-			throw new Error(`Email service failed: ${response.statusText}`);
-		}
+		await sendPaymentFailureEmailDirect(email);
 	} catch (error) {
 		console.error('Failed to send payment failure email:', error);
 	}
 }
 
-async function sendActionRequiredEmail(data: any) {
+async function sendActionRequiredEmail(data: WebhookEmailData) {
+	const email = toPaymentEmailData(data);
+	if (!email) return;
 	try {
-		const response = await fetch('/api/send-action-required-email', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(data)
-		});
-
-		if (!response.ok) {
-			throw new Error(`Email service failed: ${response.statusText}`);
-		}
+		await sendPaymentActionRequiredEmail(email);
 	} catch (error) {
 		console.error('Failed to send action required email:', error);
 	}

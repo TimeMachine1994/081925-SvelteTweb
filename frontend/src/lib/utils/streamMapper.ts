@@ -3,6 +3,7 @@
 
 import type { StreamCreateRequest, StreamSyncResult, Stream } from '$lib/types/stream';
 import type { ServiceDetails, AdditionalServiceDetails } from '$lib/types/memorial';
+import { serviceStreamText } from './streamTitles';
 
 // Schedule component data structures
 export interface ScheduleServiceData {
@@ -149,28 +150,9 @@ function createStreamFromService(
 	}
 
 	// Generate title based on service type using the locationName (auto-generated or provided)
-	let title: string;
-	let description: string;
-
-	switch (serviceType) {
-		case 'main':
-			title = memorialName?.trim()
-				? `Celebration of Life for ${memorialName.trim()}`
-				: `${locationName} Service`;
-			description = `Memorial service at ${locationName}`;
-			break;
-		case 'location':
-			title = `Additional Location - ${locationName}`;
-			description = `Additional location service at ${locationName}`;
-			break;
-		case 'day':
-			title = `Additional Day - ${locationName}`;
-			description = `Additional day service at ${locationName}`;
-			break;
-		default:
-			title = `${locationName} Service`;
-			description = `Service at ${locationName}`;
-	}
+	const text = serviceStreamText(serviceType, locationName, memorialName);
+	const title = text.title;
+	let description = text.description;
 
 	// Add address to description if available
 	if (location.address) {

@@ -8,6 +8,7 @@
 import { json } from '@sveltejs/kit';
 import { adminDb } from '$lib/server/firebase';
 import { hasPermission } from '$lib/admin/permissions';
+import { ensureMainLivestream } from '$lib/server/livestreamProvisioning';
 
 export async function POST({ request, locals }) {
 	console.log('🔧 [BULK ACTION] Request received');
@@ -106,6 +107,13 @@ async function performAction(
 					'manualPayment.method': params?.method || 'manual',
 					'manualPayment.notes': params?.notes || null
 				});
+			if (collection === 'memorials') {
+				await ensureMainLivestream(id, {
+					trigger: 'manual_payment',
+					actorUid: user.uid,
+					actorEmail: user.email
+				});
+			}
 			break;
 
 		case 'markUnpaid':

@@ -124,6 +124,7 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 			memorialLocationAddress: memorialData.memorialLocationAddress || null,
 
 			livestream: memorialData.livestream || null,
+			livestreamProvisioning: memorialData.livestreamProvisioning || null,
 
 			customTitle: memorialData.customTitle || null,
 
@@ -201,11 +202,7 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
 		return {
 			memorial,
 			streams,
-			followerCount: followersCountSnap.data().count,
-			adminUser: {
-				email: locals.user!.email,
-				uid: locals.user!.uid
-			}
+			followerCount: followersCountSnap.data().count
 		};
 	} catch (err: any) {
 		if (err.status) throw err;

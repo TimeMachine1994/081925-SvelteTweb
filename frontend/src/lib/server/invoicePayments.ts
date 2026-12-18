@@ -2,6 +2,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { markPaid } from '$lib/server/db/repos/invoices';
 import { getMemorial, updateMemorialFields } from '$lib/server/db/repos/memorials';
 import { setUser } from '$lib/server/db/repos/users';
+import { ensureMainLivestream } from '$lib/server/livestreamProvisioning';
 import { invoiceKind, type Invoice } from '$lib/types/invoice';
 
 /**
@@ -50,4 +51,6 @@ export async function applyInvoicePaid(
 	console.log(
 		`✅ [INVOICE] Booking invoice ${invoice.id} paid — memorial ${invoice.memorialId} marked paid`
 	);
+
+	await ensureMainLivestream(invoice.memorialId, { trigger: 'invoice' });
 }

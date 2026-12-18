@@ -135,6 +135,39 @@ export async function createStream(data: Record<string, unknown>, id?: string): 
 }
 
 /**
+ * Creates a stream with the given id only if no document with that id exists.
+ * Returns false (and writes nothing) when the id is already taken — used to
+ * make automatic provisioning idempotent across webhook retries.
+ */
+export async function claimStream(id: string, data: Record<string, unknown>): Promise<boolean> {
+	try {
+		await adminDb.collection(COLLECTION).doc(id).create(stripUndefined(data));
+		return true;
+	} catch (err) {
+		// gRPC ALREADY_EXISTS
+		if ((err as { code?: number })?.code === 6) return false;
+		throw err;
+	}
+}
+
+/**
+ * Takes a short-lived lock on `autoProvisioning.lockedAt` so two concurrent
+ * provisioners (webhook + admin click) don't both create a Mux live stream.
+ * Returns false if another caller holds a lock newer than `staleMs`.
+ */
+export async function acquireProvisioningLock(streamId: string, staleMs: number): Promise<boolean> {
+	const ref = adminDb.collection(COLLECTION).doc(streamId);
+	return adminDb.runTransaction(async (tx) => {
+		const snap = await tx.get(ref);
+		if (!snap.exists) return false;
+		const lockedAt = snap.data()?.autoProvisioning?.lockedAt;
+		if (typeof lockedAt === 'number' && Date.now() - lockedAt < staleMs) return false;
+		tx.update(ref, { 'autoProvisioning.lockedAt': Date.now() });
+		return true;
+	});
+}
+
+/**
  * Partial update. Firestore dotted paths (e.g. `'mux.streamingStatus'`) are
  * accepted so existing call sites can move over unchanged.
  */

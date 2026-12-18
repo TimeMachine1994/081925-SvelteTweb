@@ -3,7 +3,7 @@ import { error as svelteError, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import type { MemorialBlock, CreateLivestreamBlockRequest } from '$lib/types/memorial-blocks';
 import { sortBlocksByOrder, createLivestreamBlock, insertBlockAt } from '$lib/utils/block-utils';
-import { createMuxLiveStream } from '$lib/server/mux';
+import { buildStreamDoc, createRtmpMuxConfig } from '$lib/server/streamDocs';
 
 /**
  * Livestream Block Creation API
@@ -65,61 +65,26 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 		} else {
 			console.log('🎬 [BLOCKS] Creating Mux live stream for:', title.trim());
 
-			let muxLiveStream;
 			try {
-				muxLiveStream = await createMuxLiveStream(title.trim(), {
-					reconnectWindow: 60,
-					reducedLatency: true
-				});
-
-				console.log('✅ [BLOCKS] Mux live stream created:', muxLiveStream.id);
-				console.log('🎬 [BLOCKS] Playback ID:', muxLiveStream.playbackId);
-				console.log('📺 [BLOCKS] RTMP URL:', muxLiveStream.rtmpUrl);
-				console.log('🔑 [BLOCKS] Stream Key length:', muxLiveStream.streamKey?.length || 0);
+				muxConfig = await createRtmpMuxConfig(title.trim());
+				console.log('✅ [BLOCKS] Mux live stream created:', muxConfig.liveStreamId);
 			} catch (muxError) {
 				console.error('❌ [BLOCKS] Failed to create Mux live stream:', muxError);
 				throw svelteError(500, `Failed to create Mux live stream: ${muxError instanceof Error ? muxError.message : 'Unknown error'}`);
 			}
-
-			muxConfig = {
-				liveStreamId: muxLiveStream.id,
-				playbackId: muxLiveStream.playbackId,
-				rtmpUrl: muxLiveStream.rtmpUrl,
-				streamKey: muxLiveStream.streamKey,
-				recordingReady: false,
-				streamingStatus: 'idle',
-				reconnectWindow: 60
-			};
 		}
 
-		const streamData = {
-			title: title.trim(),
-			description: description?.trim() || '',
-			scheduledStartTime: scheduledStartTime || null,
-			status: scheduledStartTime ? 'scheduled' : 'ready',
-			visibility: 'public',
+		// Mux Platform Configuration (RTMP credentials for OBS, or upload state)
+		const streamData = buildStreamDoc({
 			memorialId,
+			title: title.trim(),
+			description: description?.trim(),
+			scheduledStartTime,
 			sourceType: isUpload ? 'upload' : 'rtmp',
-			createdAt: now,
-			updatedAt: now,
-			createdBy: locals.user.uid,
-			createdByEmail: locals.user.email,
-
-			// Mux Platform Configuration (RTMP credentials for OBS, or upload state)
 			mux: muxConfig,
-
-			// Firestore Chat Configuration
-			chat: {
-				enabled: true,
-				locked: false,
-				archived: false,
-				messageCount: 0,
-				participantCount: 0,
-				moderationMode: 'manual'
-			},
-
-			isVisible: true
-		};
+			createdBy: locals.user.uid,
+			createdByEmail: locals.user.email
+		});
 
 		const streamDocRef = await streamsRef.add(streamData);
 		const streamId = streamDocRef.id;
