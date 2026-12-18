@@ -40,3 +40,11 @@
 - Page data that can change after `invalidateAll()` must be read via `$derived(data.x)`, never destructured once (`const { memorial } = data` shows stale data after saves).
 - `DataGrid` shows its bulk bar only when `onBulkAction` is passed and handles "Export CSV" itself (`$lib/admin/csv.ts`); mark action-only columns `exportable: false`.
 - Email/password admin login (for browsers that block the Google popup): super admins use **System → Admin Logins** (`/admin/system/admin-logins`) to add a password to an existing admin or create a new admin (e.g. `readonly_admin` for testing). Logic lives in `$lib/server/adminLogins.ts`; the form actions require `system:update` (super_admin only) and write to the audit log. It refuses to modify non-admin accounts. A local equivalent is `npm run admin:set-login -- <email>` (needs a current service-account key in `frontend/.env`).
+
+## Camera handoff (encoder ⇄ phone)
+
+- Mux accepts one RTMP(S)/SRT feed per stream key and no browser/WebRTC ingest. A "hard handoff" = stop one device, start the other on the same key within the live stream's `reconnect_window` (60 s). Mux shows the stand-by slate in between and keeps one recording.
+- Per-livestream UI: `$lib/components/streaming/CameraHandoffPanel.svelte` (inside `StreamCard`), backed by `GET/POST /api/admin/streams/[streamId]/handoff`. Larix Broadcaster setup links come from `$lib/utils/larix.ts`.
+- A Mux `video.live_stream.disconnected` webhook must NOT end a stream — only `idle` does. All live-stream state transitions live in `$lib/server/muxLiveEvents.ts` (unit-tested); keep the webhook using it.
+- New live streams get `reconnect_slate_url = STANDBY_SLATE_URL` (`$lib/server/mux.ts`), served from `frontend/static/mux/standby-slate.png`. Keep that file reachable at `https://tributestream.com/mux/standby-slate.png`; Mux downloads it when recording starts. Older streams are prepared with the panel's "Set up" button.
+- The Daily.co Video Switcher's Go Live and `POST /api/admin/switcher/broadcast` are disabled (it overwrote `streams/${memorialId}-main`, the real Mux stream). Re-enable only once it pushes RTMP to the memorial's Mux key and stops writing that doc.

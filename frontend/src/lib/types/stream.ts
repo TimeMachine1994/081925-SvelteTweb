@@ -74,6 +74,8 @@ export interface MuxStreamConfig {
 	// Stream status from Mux
 	reconnectWindow?: number;     // Seconds before stream times out
 	streamingStatus: MuxStreamingStatus; // Current streaming status
+	disconnectedAt?: string | null; // When the encoder dropped (Mux is waiting for a reconnect)
+	lastConnectedAt?: string;     // Last time a device connected to the stream key
 }
 
 /**

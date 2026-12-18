@@ -1,17 +1,29 @@
 /**
  * Mux Service Utilities
- * 
+ *
  * Provides wrapper functions for Mux API operations including:
  * - Live stream creation and management
  * - Video analytics retrieval
- * 
+ *
  * Note: Mux does not have a native chat API. Chat is implemented via Firestore.
- * 
+ *
  * All functions include comprehensive logging for debugging and monitoring.
  */
 
 import Mux from '@mux/mux-node';
 import { env } from '$env/dynamic/private';
+import { PUBLIC_SITE_ORIGIN } from '$lib/utils/memorial-url';
+
+/**
+ * Branded "Switching cameras — please stand by" image Mux shows viewers while
+ * it waits for a device to (re)connect within `reconnect_window` (camera
+ * handoffs, network blips). Mux downloads it when recording starts, so it
+ * must stay reachable at this URL (frontend/static/mux/standby-slate.png).
+ */
+export const STANDBY_SLATE_URL = `${PUBLIC_SITE_ORIGIN}/mux/standby-slate.png`;
+
+/** Minimum reconnect window (seconds) needed for a camera hard handoff. */
+export const HANDOFF_RECONNECT_WINDOW = 60;
 
 // Lazy-initialized Mux client
 let muxClient: Mux | null = null;
@@ -29,13 +41,17 @@ function getMux(): Mux {
 
 // Proxy for backwards compatibility - exposes all Mux client properties
 const mux = {
-	get video() { return getMux().video; },
-	get data() { return getMux().data; }
+	get video() {
+		return getMux().video;
+	},
+	get data() {
+		return getMux().data;
+	}
 };
 
 /**
  * Create a new Mux Live Stream
- * 
+ *
  * @param title - Stream title for metadata
  * @param options - Optional configuration
  * @returns Mux live stream object with RTMP credentials
@@ -57,16 +73,19 @@ export async function createMuxLiveStream(
 			// `playback_policies` (plural) is the current field name;
 			// `playback_policy` is deprecated in the Mux API.
 			playback_policies: ['public'],
-			
+
 			// Automatic asset creation settings for recording
 			new_asset_settings: {
 				playback_policies: ['public'],
 				mp4_support: 'standard' // Enable MP4 downloads
 			},
-			
+
 			// Reconnection window (seconds before stream times out)
 			reconnect_window: options.reconnectWindow || 60,
-			
+
+			// Branded stand-by screen shown during reconnects / camera handoffs
+			reconnect_slate_url: STANDBY_SLATE_URL,
+
 			// Low latency mode for real-time streaming
 			reduced_latency: options.reducedLatency !== false
 		});
@@ -154,7 +173,7 @@ export async function createMuxDirectUpload(passthroughStreamId: string, corsOri
 
 /**
  * Get live stream details from Mux
- * 
+ *
  * @param liveStreamId - Mux live stream ID
  * @returns Live stream details
  */
@@ -176,8 +195,21 @@ export async function getMuxLiveStream(liveStreamId: string) {
 }
 
 /**
+ * Make an existing live stream ready for camera hard handoffs: branded
+ * stand-by slate and a reconnect window of at least 60 seconds. Mux reads the
+ * slate when recording starts, so changes apply from the next go-live.
+ */
+export async function prepareMuxLiveStreamForHandoff(liveStreamId: string) {
+	const current = await mux.video.liveStreams.retrieve(liveStreamId);
+	return mux.video.liveStreams.update(liveStreamId, {
+		reconnect_slate_url: STANDBY_SLATE_URL,
+		reconnect_window: Math.max(current.reconnect_window ?? 0, HANDOFF_RECONNECT_WINDOW)
+	});
+}
+
+/**
  * Delete a Mux live stream
- * 
+ *
  * @param liveStreamId - Mux live stream ID
  */
 export async function deleteMuxLiveStream(liveStreamId: string) {
@@ -192,10 +224,9 @@ export async function deleteMuxLiveStream(liveStreamId: string) {
 	}
 }
 
-
 /**
  * Get analytics metrics for a stream
- * 
+ *
  * @param assetId - Mux asset ID or live stream ID
  * @returns Analytics metrics
  */
@@ -299,17 +330,13 @@ export async function requestMuxAssetMaster(assetId: string): Promise<MuxMasterS
 
 /**
  * Verify Mux webhook signature (Updated for @mux/mux-node v12+)
- * 
+ *
  * @param body - Raw request body string
  * @param headers - Full request headers object
  * @param secret - Webhook signing secret from Mux Dashboard
  * @returns True if signature is valid
  */
-export function verifyMuxWebhookSignature(
-	body: string,
-	headers: Headers,
-	secret: string
-): boolean {
+export function verifyMuxWebhookSignature(body: string, headers: Headers, secret: string): boolean {
 	console.log('🔐 [MUX SERVICE] Verifying webhook signature (v12+ API)');
 	console.log('🔐 [MUX SERVICE] Body length:', body.length);
 	console.log('🔐 [MUX SERVICE] Has mux-signature header:', headers.has('mux-signature'));
@@ -317,15 +344,18 @@ export function verifyMuxWebhookSignature(
 	try {
 		// Create Mux instance with webhook secret for verification
 		const muxInstance = new Mux({ webhookSecret: secret });
-		
+
 		// v12+ API: verifySignature takes body, headers object, and secret
 		// This method THROWS on invalid signature, doesn't return boolean
 		muxInstance.webhooks.verifySignature(body, headers, secret);
-		
+
 		console.log('✅ [MUX SERVICE] Webhook signature valid');
 		return true;
 	} catch (error: any) {
-		console.error('❌ [MUX SERVICE] Webhook signature verification failed:', error?.message || error);
+		console.error(
+			'❌ [MUX SERVICE] Webhook signature verification failed:',
+			error?.message || error
+		);
 		return false;
 	}
 }

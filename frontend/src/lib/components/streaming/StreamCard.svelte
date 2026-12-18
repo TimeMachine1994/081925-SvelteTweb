@@ -3,6 +3,7 @@
 	import { Video, Eye, EyeOff, Archive, StopCircle, Copy, Check, ChevronDown, Calendar, ExternalLink, Pencil, Film, Download, Loader2 } from 'lucide-svelte';
 	import { onMount, onDestroy } from 'svelte';
 	import { page } from '$app/stores';
+	import CameraHandoffPanel from './CameraHandoffPanel.svelte';
 
 	let { stream, canManage, memorialId, selectable = false, isSelected = false, onToggleSelect, memorialName }: { stream: Stream; canManage: boolean; memorialId: string; selectable?: boolean; isSelected?: boolean; onToggleSelect?: (id: string) => void; memorialName?: string } = $props();
 
@@ -668,6 +669,16 @@
 					<p class="mt-4 text-xs text-green-700 italic">
 						💡 These credentials are permanent and will work anytime you're ready to stream.
 					</p>
+			{/if}
+
+			<!-- Camera hard handoff (encoder ⇄ phone on the same stream key) -->
+			{#if canManage && stream.sourceType !== 'upload' && stream.mux?.liveStreamId && stream.mux?.rtmpUrl && stream.mux?.streamKey}
+				<CameraHandoffPanel
+					streamId={stream.id}
+					streamTitle={stream.title}
+					rtmpUrl={stream.mux.rtmpUrl}
+					streamKey={stream.mux.streamKey}
+				/>
 			{/if}
 
 			<!-- Upload/Premiere flow -->

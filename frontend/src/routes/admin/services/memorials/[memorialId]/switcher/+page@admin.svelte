@@ -242,8 +242,12 @@
 		}
 	}
 
+	// Going live from the switcher is disabled: it isn't wired to Mux yet and
+	// its server route used to overwrite the memorial's main Mux livestream.
+	const BROADCAST_DISABLED = true;
+
 	async function toggleBroadcast() {
-		if (isLoading || !daily) return;
+		if (BROADCAST_DISABLED || isLoading || !daily) return;
 		isLoading = true;
 
 		try {
@@ -419,9 +423,12 @@
 				{isLive
 					? 'border border-red-500 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white'
 					: 'bg-red-600 text-white hover:bg-red-700'}
-				{isLoading ? 'cursor-not-allowed opacity-50' : ''}"
+				{isLoading || BROADCAST_DISABLED ? 'cursor-not-allowed opacity-50' : ''}"
 				onclick={toggleBroadcast}
-				disabled={isLoading}
+				disabled={isLoading || BROADCAST_DISABLED}
+				title={BROADCAST_DISABLED
+					? 'Not connected to Mux yet — use Camera handoff on the Broadcast tab'
+					: undefined}
 			>
 				{#if isLoading}
 					<span
@@ -436,6 +443,20 @@
 			</button>
 		</div>
 	</header>
+
+	{#if BROADCAST_DISABLED}
+		<div
+			class="flex flex-wrap items-center gap-2 border-b border-amber-700 bg-amber-900/40 px-4 py-2 text-sm text-amber-200"
+		>
+			<AdminIcon name="info" size={16} />
+			Going live from the switcher isn't connected to Mux yet. To switch between your encoder and a phone,
+			use
+			<a
+				href={`/admin/services/memorials/${data.memorial.id}/broadcast`}
+				class="font-semibold underline hover:text-white">Camera handoff on the Broadcast tab</a
+			>.
+		</div>
+	{/if}
 
 	<!-- HLS URL Banner (when live) -->
 	{#if isLive && hlsUrl}
