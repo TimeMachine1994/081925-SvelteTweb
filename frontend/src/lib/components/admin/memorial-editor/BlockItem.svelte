@@ -1,6 +1,15 @@
 <script lang="ts">
-	import type { MemorialBlock, EmbedConfig, TextConfig, LivestreamConfig, ImageGalleryConfig, VideoGalleryConfig } from '$lib/types/memorial-blocks';
-	import { getBlockIcon, getBlockTypeLabel } from '$lib/utils/block-utils';
+	import type {
+		MemorialBlock,
+		EmbedConfig,
+		TextConfig,
+		LivestreamConfig,
+		ImageGalleryConfig,
+		VideoGalleryConfig
+	} from '$lib/types/memorial-blocks';
+	import { getBlockTypeLabel } from '$lib/utils/block-utils';
+	import { AdminIcon } from '../ui';
+	import type { IconKey } from '$lib/admin/icons';
 	import LivestreamBlock from './blocks/LivestreamBlock.svelte';
 	import EmbedBlock from './blocks/EmbedBlock.svelte';
 	import TextBlock from './blocks/TextBlock.svelte';
@@ -20,7 +29,26 @@
 		isLast?: boolean;
 	}
 
-	let { block, stream, memorialId, onEdit, onToggle, onDelete, onMoveUp, onMoveDown, isFirst = false, isLast = false }: Props = $props();
+	let {
+		block,
+		stream,
+		memorialId,
+		onEdit,
+		onToggle,
+		onDelete,
+		onMoveUp,
+		onMoveDown,
+		isFirst = false,
+		isLast = false
+	}: Props = $props();
+
+	const BLOCK_ICONS: Record<string, IconKey> = {
+		livestream: 'live',
+		embed: 'link',
+		text: 'text',
+		'image-gallery': 'image',
+		'video-gallery': 'video'
+	};
 
 	function getBlockTitle(): string {
 		switch (block.type) {
@@ -48,22 +76,55 @@
 	}
 </script>
 
-<div class="block-item" class:disabled={!block.enabled}>
-	<div class="drag-handle" title="Drag to reorder">
-		<span>⋮⋮</span>
+{#snippet actionButton(
+	icon: IconKey,
+	title: string,
+	onclick: () => void,
+	disabled: boolean,
+	tone: string
+)}
+	<button
+		type="button"
+		class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors disabled:cursor-not-allowed disabled:opacity-40 {tone}"
+		{onclick}
+		{disabled}
+		{title}
+		aria-label={title}
+	>
+		<AdminIcon name={icon} size={15} />
+	</button>
+{/snippet}
+
+<div
+	class="flex items-start gap-3 rounded-lg border bg-white p-3 transition-colors {block.enabled
+		? 'border-slate-200 hover:border-slate-300'
+		: 'border-dashed border-slate-300 bg-slate-50 opacity-70'}"
+>
+	<div class="cursor-grab pt-1 text-slate-400 active:cursor-grabbing" title="Drag to reorder">
+		<AdminIcon name="grip" size={18} />
 	</div>
 
-	<div class="block-icon">
-		{getBlockIcon(block.type)}
+	<div
+		class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-sky-50 text-sky-700"
+		aria-hidden="true"
+	>
+		<AdminIcon name={BLOCK_ICONS[block.type] ?? 'content-blocks'} size={18} />
 	</div>
 
-	<div class="block-content">
-		<div class="block-header">
-			<span class="block-type">{getBlockTypeLabel(block.type)}</span>
-			<span class="block-title">{getBlockTitle()}</span>
+	<div class="min-w-0 flex-1">
+		<div class="mb-1 flex flex-wrap items-center gap-2">
+			<span class="text-xs font-semibold tracking-wide text-slate-500 uppercase"
+				>{getBlockTypeLabel(block.type)}</span
+			>
+			<span class="truncate text-sm font-medium text-slate-900">{getBlockTitle()}</span>
+			{#if !block.enabled}
+				<span class="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-600"
+					>Hidden</span
+				>
+			{/if}
 		</div>
 
-		<div class="block-preview">
+		<div class="text-sm text-slate-600">
 			{#if block.type === 'livestream'}
 				<LivestreamBlock {block} {stream} {memorialId} />
 			{:else if block.type === 'embed'}
@@ -78,198 +139,33 @@
 		</div>
 	</div>
 
-	<div class="block-actions">
+	<div class="flex shrink-0 flex-wrap justify-end gap-1">
 		{#if onMoveUp}
-			<button
-				class="action-btn move-btn"
-				onclick={onMoveUp}
-				disabled={isFirst}
-				title="Move up"
-			>
-				▲
-			</button>
+			{@render actionButton('arrow-up', 'Move up', onMoveUp, isFirst, 'hover:bg-slate-50')}
 		{/if}
-
 		{#if onMoveDown}
-			<button
-				class="action-btn move-btn"
-				onclick={onMoveDown}
-				disabled={isLast}
-				title="Move down"
-			>
-				▼
-			</button>
+			{@render actionButton('arrow-down', 'Move down', onMoveDown, isLast, 'hover:bg-slate-50')}
 		{/if}
-
-		<button
-			class="action-btn toggle-btn"
-			class:enabled={block.enabled}
-			onclick={() => onToggle(!block.enabled)}
-			title={block.enabled ? 'Hide from public page' : 'Show on public page'}
-		>
-			{block.enabled ? '👁️' : '👁️‍🗨️'}
-		</button>
-
-		<button
-			class="action-btn edit-btn"
-			onclick={onEdit}
-			title="Edit block"
-		>
-			✏️
-		</button>
-
-		<button
-			class="action-btn delete-btn"
-			onclick={onDelete}
-			title="Delete block"
-		>
-			🗑️
-		</button>
+		{@render actionButton(
+			block.enabled ? 'view' : 'hidden',
+			block.enabled ? 'Hide from public page' : 'Show on public page',
+			() => onToggle(!block.enabled),
+			false,
+			'hover:bg-slate-50'
+		)}
+		{@render actionButton(
+			'edit',
+			'Edit block',
+			onEdit,
+			false,
+			'hover:bg-sky-50 hover:text-sky-700'
+		)}
+		{@render actionButton(
+			'delete',
+			'Delete block',
+			onDelete,
+			false,
+			'hover:bg-red-50 hover:text-red-600'
+		)}
 	</div>
 </div>
-
-<style>
-	.block-item {
-		display: flex;
-		align-items: stretch;
-		background: white;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.5rem;
-		overflow: hidden;
-		transition: all 0.2s;
-	}
-
-	.block-item:hover {
-		border-color: #cbd5e0;
-		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-	}
-
-	.block-item.disabled {
-		opacity: 0.6;
-		background: #f7fafc;
-	}
-
-	.drag-handle {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 32px;
-		background: #f7fafc;
-		cursor: grab;
-		color: #a0aec0;
-		font-size: 1rem;
-		user-select: none;
-	}
-
-	.drag-handle:hover {
-		background: #edf2f7;
-		color: #718096;
-	}
-
-	.drag-handle:active {
-		cursor: grabbing;
-	}
-
-	.block-icon {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 48px;
-		font-size: 1.25rem;
-		background: #f7fafc;
-		border-right: 1px solid #e2e8f0;
-	}
-
-	.block-content {
-		flex: 1;
-		padding: 0.75rem 1rem;
-		min-width: 0;
-	}
-
-	.block-header {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		margin-bottom: 0.5rem;
-	}
-
-	.block-type {
-		font-size: 0.6875rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: #718096;
-		background: #edf2f7;
-		padding: 0.125rem 0.375rem;
-		border-radius: 0.25rem;
-	}
-
-	.block-title {
-		font-weight: 600;
-		color: #2d3748;
-		font-size: 0.9375rem;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
-	.block-preview {
-		font-size: 0.875rem;
-		color: #4a5568;
-	}
-
-	.block-actions {
-		display: flex;
-		flex-direction: column;
-		border-left: 1px solid #e2e8f0;
-	}
-
-	.action-btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 40px;
-		height: 40px;
-		border: none;
-		background: white;
-		cursor: pointer;
-		transition: background 0.2s;
-		font-size: 1rem;
-	}
-
-	.action-btn:hover {
-		background: #f7fafc;
-	}
-
-	.toggle-btn {
-		border-bottom: 1px solid #e2e8f0;
-	}
-
-	.toggle-btn:not(.enabled) {
-		opacity: 0.5;
-	}
-
-	.edit-btn {
-		border-bottom: 1px solid #e2e8f0;
-	}
-
-	.delete-btn:hover {
-		background: #fed7d7;
-	}
-
-	.move-btn {
-		border-bottom: 1px solid #e2e8f0;
-		font-size: 0.75rem;
-		color: #718096;
-	}
-
-	.move-btn:hover:not(:disabled) {
-		background: #ebf8ff;
-		color: #3182ce;
-	}
-
-	.move-btn:disabled {
-		opacity: 0.3;
-		cursor: not-allowed;
-	}
-</style>

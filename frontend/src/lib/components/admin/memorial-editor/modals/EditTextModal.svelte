@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { MemorialBlock, TextConfig, TextStyle } from '$lib/types/memorial-blocks';
+	import { AdminIcon, Button, Field, Modal, selectClass, textareaClass } from '../../ui';
 
 	interface Props {
 		block: MemorialBlock;
@@ -58,11 +59,14 @@
 		prevStyle = style;
 	}
 
+	let contentError = $state<string | null>(null);
+
 	function handleSubmit() {
 		if (!content.trim()) {
-			alert('Please enter text content');
+			contentError = 'Please enter text content';
 			return;
 		}
+		contentError = null;
 
 		onSave({
 			content: content.trim(),
@@ -73,366 +77,116 @@
 			textAlign
 		});
 	}
-
-	function handleKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape') {
-			onClose();
-		}
-	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<Modal open title="Edit Text Block" size="lg" {onClose}>
+	<div class="flex flex-col gap-4">
+		<Field label="Style" id="text-style">
+			<select id="text-style" class={selectClass} bind:value={style} onchange={handleStyleChange}>
+				<option value="paragraph">Paragraph — Normal body text</option>
+				<option value="heading">Heading — Larger, bold text</option>
+				<option value="note">Note — Styled card with background</option>
+			</select>
+		</Field>
 
-<div class="modal-overlay" onclick={onClose}>
-	<div class="modal-content" onclick={(e) => e.stopPropagation()}>
-		<div class="modal-header">
-			<h3>Edit Text Block</h3>
-			<button class="close-btn" onclick={onClose}>✕</button>
-		</div>
+		<!-- Styling Controls -->
+		<div class="grid grid-cols-1 gap-4 rounded-md bg-slate-50 p-4 sm:grid-cols-2">
+			<Field label="Font Color" id="font-color">
+				<div class="flex items-center gap-2">
+					<input
+						id="font-color"
+						type="color"
+						bind:value={fontColor}
+						class="h-9 w-12 cursor-pointer rounded border border-slate-300 bg-white p-0.5"
+					/>
+					<span class="font-mono text-xs text-slate-600">{fontColor}</span>
+					<button
+						type="button"
+						class="rounded p-1 text-slate-500 hover:bg-white hover:text-slate-800"
+						title="Reset to default"
+						aria-label="Reset font color to default"
+						onclick={() => (fontColor = getDefaultFontColor(style))}
+					>
+						<AdminIcon name="reset" size={14} />
+					</button>
+				</div>
+			</Field>
 
-		<div class="modal-body">
-			<div class="form-group">
-				<label for="text-style">Style</label>
-				<select id="text-style" bind:value={style} onchange={handleStyleChange}>
-					<option value="paragraph">¶ Paragraph — Normal body text</option>
-					<option value="heading">H Heading — Larger, bold text</option>
-					<option value="note">📌 Note — Styled card with background</option>
+			<Field label="Font Size" id="font-size">
+				<select id="font-size" class={selectClass} bind:value={fontSize}>
+					{#each fontSizeOptions as opt (opt.value)}
+						<option value={opt.value}>{opt.label} ({opt.value})</option>
+					{/each}
 				</select>
-			</div>
+			</Field>
 
-			<!-- Styling Controls -->
-			<div class="styling-controls">
-				<div class="control-row">
-					<div class="form-group compact">
-						<label for="font-color">Font Color</label>
-						<div class="color-input-wrapper">
-							<input
-								id="font-color"
-								type="color"
-								bind:value={fontColor}
-								class="color-picker"
-							/>
-							<span class="color-value">{fontColor}</span>
-							<button
-								type="button"
-								class="reset-btn"
-								title="Reset to default"
-								onclick={() => fontColor = getDefaultFontColor(style)}
-							>↺</button>
-						</div>
-					</div>
+			<Field label="Line Height" id="line-height">
+				<select id="line-height" class={selectClass} bind:value={lineHeight}>
+					{#each lineHeightOptions as opt (opt.value)}
+						<option value={opt.value}>{opt.label} ({opt.value})</option>
+					{/each}
+				</select>
+			</Field>
 
-					<div class="form-group compact">
-						<label for="font-size">Font Size</label>
-						<select id="font-size" bind:value={fontSize}>
-							{#each fontSizeOptions as opt}
-								<option value={opt.value}>{opt.label} ({opt.value})</option>
-							{/each}
-						</select>
-					</div>
-				</div>
-
-				<div class="control-row">
-					<div class="form-group compact">
-						<label for="line-height">Line Height</label>
-						<select id="line-height" bind:value={lineHeight}>
-							{#each lineHeightOptions as opt}
-								<option value={opt.value}>{opt.label} ({opt.value})</option>
-							{/each}
-						</select>
-					</div>
-
-					<div class="form-group compact">
-						<label>Text Align</label>
-						<div class="align-toggle">
-							<button type="button" class="align-btn" class:active={textAlign === 'left'} onclick={() => textAlign = 'left'} title="Left">◧</button>
-							<button type="button" class="align-btn" class:active={textAlign === 'center'} onclick={() => textAlign = 'center'} title="Center">▣</button>
-							<button type="button" class="align-btn" class:active={textAlign === 'right'} onclick={() => textAlign = 'right'} title="Right">◨</button>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<div class="form-group">
-				<label for="text-content">Content *</label>
-				<textarea
-					id="text-content"
-					bind:value={content}
-					placeholder="Enter your text content..."
-					rows="8"
-				></textarea>
-				<p class="char-count">{content.length} characters</p>
-			</div>
-
-			<div class="preview-section">
-				<h4>Preview (approximate — shown on dark background)</h4>
+			<div class="flex flex-col gap-1.5">
+				<span class="text-sm font-semibold text-slate-700">Text Align</span>
 				<div
-					class="text-preview-dark"
-					class:note={style === 'note'}
-					style="font-size: {fontSize}; color: {fontColor}; line-height: {lineHeight}; text-align: {textAlign}; font-weight: {style === 'heading' ? '700' : '400'};"
+					class="inline-flex w-fit overflow-hidden rounded-md border border-slate-300 bg-white"
+					role="group"
+					aria-label="Text align"
 				>
-					{content || 'Your text will appear here...'}
+					{#each [{ v: 'left', icon: 'align-left' }, { v: 'center', icon: 'align-center' }, { v: 'right', icon: 'align-right' }] as opt (opt.v)}
+						<button
+							type="button"
+							class="px-3 py-2 {textAlign === opt.v
+								? 'bg-sky-600 text-white'
+								: 'text-slate-600 hover:bg-slate-50'}"
+							aria-pressed={textAlign === opt.v}
+							title={opt.v}
+							onclick={() => (textAlign = opt.v as 'left' | 'center' | 'right')}
+						>
+							<AdminIcon name={opt.icon} size={16} />
+						</button>
+					{/each}
 				</div>
 			</div>
 		</div>
 
-		<div class="modal-footer">
-			<button class="cancel-btn" onclick={onClose}>Cancel</button>
-			<button class="primary-btn" onclick={handleSubmit}>Save Changes</button>
+		<Field
+			label="Content"
+			id="text-content"
+			required
+			error={contentError}
+			hint="{content.length} characters"
+		>
+			<textarea
+				id="text-content"
+				class={textareaClass}
+				bind:value={content}
+				placeholder="Enter your text content..."
+				rows="8"
+			></textarea>
+		</Field>
+
+		<div>
+			<h4 class="mb-2 text-sm font-semibold text-slate-700">
+				Preview (approximate — shown on dark background)
+			</h4>
+			<div
+				class="min-h-[60px] rounded-md p-5 whitespace-pre-wrap {style === 'note'
+					? 'border border-amber-300 bg-gradient-to-br from-amber-50 to-amber-100'
+					: 'bg-[#0a0a1a]'}"
+				style="font-size: {fontSize}; color: {fontColor}; line-height: {lineHeight}; text-align: {textAlign}; font-weight: {style ===
+				'heading'
+					? '700'
+					: '400'};"
+			>
+				{content || 'Your text will appear here...'}
+			</div>
 		</div>
 	</div>
-</div>
-
-<style>
-	.modal-overlay {
-		position: fixed;
-		top: 0;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		background: rgba(0, 0, 0, 0.5);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 1000;
-		padding: 1rem;
-	}
-
-	.modal-content {
-		background: white;
-		border-radius: 0.5rem;
-		box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-		max-width: 600px;
-		width: 100%;
-		max-height: 90vh;
-		overflow: hidden;
-		display: flex;
-		flex-direction: column;
-	}
-
-	.modal-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		padding: 1rem 1.5rem;
-		border-bottom: 1px solid #e2e8f0;
-	}
-
-	.modal-header h3 {
-		margin: 0;
-		font-size: 1.125rem;
-		color: #2d3748;
-	}
-
-	.close-btn {
-		background: none;
-		border: none;
-		font-size: 1.25rem;
-		color: #718096;
-		cursor: pointer;
-		padding: 0.25rem;
-		line-height: 1;
-	}
-
-	.close-btn:hover {
-		color: #2d3748;
-	}
-
-	.modal-body {
-		padding: 1.5rem;
-		overflow-y: auto;
-		flex: 1;
-	}
-
-	.form-group {
-		margin-bottom: 1rem;
-	}
-
-	.form-group label {
-		display: block;
-		margin-bottom: 0.5rem;
-		font-weight: 600;
-		color: #4a5568;
-		font-size: 0.875rem;
-	}
-
-	.form-group select,
-	.form-group textarea {
-		width: 100%;
-		padding: 0.625rem;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.375rem;
-		font-size: 0.875rem;
-	}
-
-	.form-group select:focus,
-	.form-group textarea:focus {
-		outline: none;
-		border-color: #3182ce;
-		box-shadow: 0 0 0 3px rgba(49, 130, 206, 0.1);
-	}
-
-	.form-group textarea {
-		resize: vertical;
-		font-family: inherit;
-		line-height: 1.5;
-	}
-
-	.char-count {
-		margin: 0.5rem 0 0 0;
-		font-size: 0.75rem;
-		color: #a0aec0;
-		text-align: right;
-	}
-
-	.styling-controls {
-		background: #f0f4f8;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.5rem;
-		padding: 0.75rem;
-		margin-bottom: 1rem;
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-	}
-
-	.control-row {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 0.75rem;
-	}
-
-	.form-group.compact {
-		margin-bottom: 0;
-	}
-
-	.form-group.compact label {
-		font-size: 0.75rem;
-		margin-bottom: 0.25rem;
-	}
-
-	.color-input-wrapper {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.color-picker {
-		width: 36px;
-		height: 30px;
-		padding: 1px;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.25rem;
-		cursor: pointer;
-		background: none;
-	}
-
-	.color-value {
-		font-size: 0.75rem;
-		color: #718096;
-		font-family: monospace;
-	}
-
-	.reset-btn {
-		background: none;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.25rem;
-		padding: 0.125rem 0.375rem;
-		cursor: pointer;
-		font-size: 0.875rem;
-		color: #718096;
-		line-height: 1;
-	}
-
-	.reset-btn:hover {
-		background: #e2e8f0;
-		color: #4a5568;
-	}
-
-	.align-toggle {
-		display: flex;
-		gap: 2px;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.375rem;
-		overflow: hidden;
-	}
-
-	.align-btn {
-		flex: 1;
-		padding: 0.375rem 0.5rem;
-		border: none;
-		background: white;
-		cursor: pointer;
-		font-size: 0.875rem;
-		color: #718096;
-		transition: all 0.15s;
-	}
-
-	.align-btn.active {
-		background: #3182ce;
-		color: white;
-	}
-
-	.align-btn:hover:not(.active) {
-		background: #edf2f7;
-	}
-
-	.preview-section {
-		margin-top: 1rem;
-		padding-top: 1rem;
-		border-top: 1px solid #e2e8f0;
-	}
-
-	.preview-section h4 {
-		margin: 0 0 0.75rem 0;
-		font-size: 0.875rem;
-		color: #4a5568;
-	}
-
-	.text-preview-dark {
-		padding: 1.25rem;
-		border-radius: 0.5rem;
-		background: #0a0a1a;
-		min-height: 60px;
-		white-space: pre-wrap;
-	}
-
-	.text-preview-dark.note {
-		background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
-		border: 1px solid #fcd34d;
-	}
-
-	.modal-footer {
-		padding: 1rem 1.5rem;
-		border-top: 1px solid #e2e8f0;
-		display: flex;
-		justify-content: flex-end;
-		gap: 0.75rem;
-	}
-
-	.cancel-btn {
-		padding: 0.5rem 1rem;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.375rem;
-		background: white;
-		cursor: pointer;
-	}
-
-	.cancel-btn:hover {
-		background: #f7fafc;
-	}
-
-	.primary-btn {
-		padding: 0.5rem 1rem;
-		border: none;
-		border-radius: 0.375rem;
-		background: #3182ce;
-		color: white;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.primary-btn:hover {
-		background: #2c5282;
-	}
-</style>
+	{#snippet footer()}
+		<Button onclick={onClose}>Cancel</Button>
+		<Button variant="primary" icon="save" onclick={handleSubmit}>Save Changes</Button>
+	{/snippet}
+</Modal>

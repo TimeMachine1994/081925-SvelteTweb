@@ -9,7 +9,18 @@
 	} from '$lib/config/pricing';
 	import type { Tier } from '$lib/types/livestream';
 	import type { Memorial } from '$lib/types/memorial';
-	import { Calculator, DollarSign, Clock, MapPin, Camera, Send, FileText, Check, Copy } from 'lucide-svelte';
+	import { Badge } from './ui';
+	import {
+		Calculator,
+		DollarSign,
+		Clock,
+		MapPin,
+		Camera,
+		Send,
+		FileText,
+		Check,
+		Copy
+	} from '@lucide/svelte';
 
 	interface Props {
 		memorial: Memorial;
@@ -67,7 +78,13 @@
 	const totalPrice = $derived(bookingItems.reduce((acc, item) => acc + item.total, 0));
 
 	function calculateBookingItems() {
-		const items: Array<{ id: string; name: string; price: number; quantity: number; total: number }> = [];
+		const items: Array<{
+			id: string;
+			name: string;
+			price: number;
+			quantity: number;
+			total: number;
+		}> = [];
 
 		// 1. Base Package
 		if (selectedTier) {
@@ -372,21 +389,17 @@
 	]);
 </script>
 
-<div class="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+<div class="mb-6 rounded-lg border border-slate-200 bg-white p-6">
 	<div class="mb-4 flex items-center justify-between">
 		<div class="flex items-center gap-2">
-			<Calculator class="h-5 w-5 text-blue-600" />
-			<h3 class="text-lg font-semibold text-gray-900">Schedule & Billing</h3>
+			<Calculator class="h-5 w-5 text-sky-600" />
+			<h3 class="text-lg font-semibold text-slate-900">Schedule & Billing</h3>
 		</div>
 		<div class="flex items-center gap-2">
 			{#if memorial.isPaid}
-				<span class="inline-flex items-center gap-1.5 rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-800">
-					✅ Paid
-				</span>
+				<Badge variant="success" icon="complete">Paid</Badge>
 			{:else}
-				<span class="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 text-xs font-medium text-red-800">
-					❌ Unpaid
-				</span>
+				<Badge variant="danger" icon="incomplete">Unpaid</Badge>
 			{/if}
 		</div>
 	</div>
@@ -407,7 +420,7 @@
 	<!-- Invoice Created Success -->
 	{#if createdInvoice}
 		<div class="mb-4 rounded-lg border border-green-200 bg-green-50 p-4">
-			<div class="flex items-center gap-2 mb-3">
+			<div class="mb-3 flex items-center gap-2">
 				<Check class="h-5 w-5 text-green-600" />
 				<span class="font-medium text-green-800">Invoice Created!</span>
 			</div>
@@ -416,11 +429,11 @@
 					type="text"
 					value={createdInvoice.paymentUrl}
 					readonly
-					class="flex-1 px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm font-mono"
+					class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
 				/>
 				<button
 					onclick={copyLink}
-					class="flex items-center gap-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm"
+					class="flex items-center gap-1 rounded-lg bg-sky-600 px-4 py-2 text-sm text-white transition-colors hover:bg-sky-700"
 				>
 					{#if copied}
 						<Check class="h-4 w-4" />
@@ -433,7 +446,7 @@
 				<a
 					href="/pay/{createdInvoice.invoiceId}"
 					target="_blank"
-					class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm"
+					class="rounded-lg bg-slate-100 px-4 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-200"
 				>
 					View
 				</a>
@@ -445,23 +458,27 @@
 		<!-- View Mode -->
 		<div class="space-y-4">
 			<!-- Current Schedule Summary -->
-			<div class="rounded-lg bg-gray-50 p-4">
+			<div class="rounded-lg bg-slate-50 p-4">
 				<div class="grid gap-4 sm:grid-cols-2">
 					<div>
-						<p class="text-sm text-gray-600">Package</p>
-						<p class="font-medium text-gray-900">
-							{memorial.schedule?.selectedTier ? getTierDisplayName(memorial.schedule.selectedTier as Tier) : 'Not set'}
+						<p class="text-sm text-slate-600">Package</p>
+						<p class="font-medium text-slate-900">
+							{memorial.schedule?.selectedTier
+								? getTierDisplayName(memorial.schedule.selectedTier as Tier)
+								: 'Not set'}
 						</p>
 					</div>
 					<div>
-						<p class="text-sm text-gray-600">Total Price</p>
-						<p class="text-xl font-bold text-gray-900">{formatCurrency(memorial.totalPrice || 0)}</p>
+						<p class="text-sm text-slate-600">Total Price</p>
+						<p class="text-xl font-bold text-slate-900">
+							{formatCurrency(memorial.totalPrice || 0)}
+						</p>
 					</div>
 				</div>
 				{#if memorial.schedule?.mainService?.time?.date}
-					<div class="mt-3 pt-3 border-t border-gray-200">
-						<p class="text-sm text-gray-600">Service Date</p>
-						<p class="font-medium text-gray-900">
+					<div class="mt-3 border-t border-slate-200 pt-3">
+						<p class="text-sm text-slate-600">Service Date</p>
+						<p class="font-medium text-slate-900">
 							{new Date(memorial.schedule.mainService.time.date).toLocaleDateString()}
 							{memorial.schedule.mainService.time.time || ''}
 						</p>
@@ -471,7 +488,7 @@
 
 			<button
 				onclick={startEditing}
-				class="w-full rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+				class="w-full rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700 focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 focus:outline-none"
 			>
 				Edit Schedule & Create Invoice
 			</button>
@@ -481,7 +498,7 @@
 		<div class="space-y-6">
 			<!-- Package Selection -->
 			<div>
-				<h4 class="mb-3 font-medium text-gray-900 flex items-center gap-2">
+				<h4 class="mb-3 flex items-center gap-2 font-medium text-slate-900">
 					<DollarSign class="h-4 w-4 text-amber-500" />
 					Select Package
 				</h4>
@@ -491,11 +508,11 @@
 							type="button"
 							onclick={() => (selectedTier = tier.alias)}
 							class="rounded-lg border-2 p-3 text-left transition-all {selectedTier === tier.alias
-								? 'border-blue-500 bg-blue-50'
-								: 'border-gray-200 hover:border-gray-300'}"
+								? 'border-sky-500 bg-sky-50'
+								: 'border-slate-200 hover:border-slate-300'}"
 						>
-							<p class="font-medium text-gray-900">Tributestream {tier.name}</p>
-							<p class="text-lg font-bold text-blue-600">{formatCurrency(tier.price)}</p>
+							<p class="font-medium text-slate-900">Tributestream {tier.name}</p>
+							<p class="text-lg font-bold text-sky-600">{formatCurrency(tier.price)}</p>
 						</button>
 					{/each}
 				</div>
@@ -503,43 +520,43 @@
 
 			<!-- Main Service Details -->
 			<div>
-				<h4 class="mb-3 font-medium text-gray-900 flex items-center gap-2">
+				<h4 class="mb-3 flex items-center gap-2 font-medium text-slate-900">
 					<MapPin class="h-4 w-4 text-amber-500" />
 					Main Service
 				</h4>
 				<div class="grid gap-4 sm:grid-cols-2">
 					<div>
-						<label class="block text-sm font-medium text-gray-700">Location</label>
+						<label class="block text-sm font-medium text-slate-700">Location</label>
 						<input
 							type="text"
 							bind:value={mainServiceLocation}
 							placeholder="e.g., St. Mary's Church"
-							class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+							class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm"
 						/>
 					</div>
 					<div>
-						<label class="block text-sm font-medium text-gray-700">Address</label>
+						<label class="block text-sm font-medium text-slate-700">Address</label>
 						<input
 							type="text"
 							bind:value={mainServiceAddress}
 							placeholder="123 Main St"
-							class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+							class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm"
 						/>
 					</div>
 					<div>
-						<label class="block text-sm font-medium text-gray-700">Date</label>
+						<label class="block text-sm font-medium text-slate-700">Date</label>
 						<input
 							type="date"
 							bind:value={mainServiceDate}
-							class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+							class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm"
 						/>
 					</div>
 					<div>
-						<label class="block text-sm font-medium text-gray-700">Time</label>
+						<label class="block text-sm font-medium text-slate-700">Time</label>
 						<input
 							type="time"
 							bind:value={mainServiceTime}
-							class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+							class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm"
 						/>
 					</div>
 				</div>
@@ -547,12 +564,12 @@
 
 			<!-- Service Duration -->
 			<div>
-				<h4 class="mb-3 font-medium text-gray-900 flex items-center gap-2">
+				<h4 class="mb-3 flex items-center gap-2 font-medium text-slate-900">
 					<Clock class="h-4 w-4 text-amber-500" />
 					Duration
 				</h4>
 				<div>
-					<label class="block text-sm font-medium text-gray-700">
+					<label class="block text-sm font-medium text-slate-700">
 						Main Service Hours (2 included, {formatCurrency(pricing.hourlyOverage)}/hr overage)
 					</label>
 					<input
@@ -563,9 +580,9 @@
 						bind:value={mainServiceHours}
 						class="mt-2 w-full"
 					/>
-					<div class="flex justify-between text-sm text-gray-500">
+					<div class="flex justify-between text-sm text-slate-500">
 						<span>1 hr</span>
-						<span class="font-medium text-blue-600">{mainServiceHours} hours</span>
+						<span class="font-medium text-sky-600">{mainServiceHours} hours</span>
 						<span>8 hrs</span>
 					</div>
 				</div>
@@ -573,32 +590,36 @@
 
 			<!-- Additional Services -->
 			<div>
-				<h4 class="mb-3 font-medium text-gray-900">Additional Services</h4>
+				<h4 class="mb-3 font-medium text-slate-900">Additional Services</h4>
 				<div class="space-y-3">
-					<label class="flex items-center gap-3 rounded-lg border border-gray-200 p-3 cursor-pointer hover:bg-gray-50">
+					<label
+						class="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 p-3 hover:bg-slate-50"
+					>
 						<input
 							type="checkbox"
 							bind:checked={additionalLocationEnabled}
-							class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+							class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
 						/>
 						<div class="flex-1">
-							<span class="font-medium text-gray-900">Additional Location</span>
-							<span class="text-sm text-gray-500 ml-2">+{formatCurrency(pricing.additionalService)}</span>
+							<span class="font-medium text-slate-900">Additional Location</span>
+							<span class="ml-2 text-sm text-slate-500"
+								>+{formatCurrency(pricing.additionalService)}</span
+							>
 						</div>
 					</label>
 
 					{#if additionalLocationEnabled}
-						<div class="ml-7 grid gap-3 sm:grid-cols-3 p-3 bg-gray-50 rounded-lg">
+						<div class="ml-7 grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-3">
 							<input
 								type="text"
 								bind:value={additionalLocationName}
 								placeholder="Location name"
-								class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+								class="rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm"
 							/>
 							<input
 								type="date"
 								bind:value={additionalLocationDate}
-								class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+								class="rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm"
 							/>
 							<div class="flex items-center gap-2">
 								<input
@@ -606,37 +627,41 @@
 									min="1"
 									max="8"
 									bind:value={additionalLocationHours}
-									class="w-20 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+									class="w-20 rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm"
 								/>
-								<span class="text-sm text-gray-500">hours</span>
+								<span class="text-sm text-slate-500">hours</span>
 							</div>
 						</div>
 					{/if}
 
-					<label class="flex items-center gap-3 rounded-lg border border-gray-200 p-3 cursor-pointer hover:bg-gray-50">
+					<label
+						class="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 p-3 hover:bg-slate-50"
+					>
 						<input
 							type="checkbox"
 							bind:checked={additionalDayEnabled}
-							class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+							class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
 						/>
 						<div class="flex-1">
-							<span class="font-medium text-gray-900">Additional Day</span>
-							<span class="text-sm text-gray-500 ml-2">+{formatCurrency(pricing.additionalService)}</span>
+							<span class="font-medium text-slate-900">Additional Day</span>
+							<span class="ml-2 text-sm text-slate-500"
+								>+{formatCurrency(pricing.additionalService)}</span
+							>
 						</div>
 					</label>
 
 					{#if additionalDayEnabled}
-						<div class="ml-7 grid gap-3 sm:grid-cols-3 p-3 bg-gray-50 rounded-lg">
+						<div class="ml-7 grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-3">
 							<input
 								type="text"
 								bind:value={additionalDayLocation}
 								placeholder="Location name"
-								class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+								class="rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm"
 							/>
 							<input
 								type="date"
 								bind:value={additionalDayDate}
-								class="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+								class="rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm"
 							/>
 							<div class="flex items-center gap-2">
 								<input
@@ -644,9 +669,9 @@
 									min="1"
 									max="8"
 									bind:value={additionalDayHours}
-									class="w-20 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+									class="w-20 rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm"
 								/>
-								<span class="text-sm text-gray-500">hours</span>
+								<span class="text-sm text-slate-500">hours</span>
 							</div>
 						</div>
 					{/if}
@@ -655,52 +680,66 @@
 
 			<!-- Add-ons -->
 			<div>
-				<h4 class="mb-3 font-medium text-gray-900 flex items-center gap-2">
+				<h4 class="mb-3 flex items-center gap-2 font-medium text-slate-900">
 					<Camera class="h-4 w-4 text-amber-500" />
 					Add-ons
 				</h4>
 				<div class="grid gap-3 sm:grid-cols-2">
-					<label class="flex items-center gap-3 rounded-lg border border-gray-200 p-3 cursor-pointer hover:bg-gray-50">
+					<label
+						class="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 p-3 hover:bg-slate-50"
+					>
 						<input
 							type="checkbox"
 							bind:checked={photographyEnabled}
-							class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+							class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
 						/>
 						<div>
-							<span class="font-medium text-gray-900">Photography</span>
-							<span class="block text-sm text-gray-500">+{formatCurrency(pricing.addons.photography)}</span>
+							<span class="font-medium text-slate-900">Photography</span>
+							<span class="block text-sm text-slate-500"
+								>+{formatCurrency(pricing.addons.photography)}</span
+							>
 						</div>
 					</label>
 
-					<label class="flex items-center gap-3 rounded-lg border border-gray-200 p-3 cursor-pointer hover:bg-gray-50">
+					<label
+						class="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 p-3 hover:bg-slate-50"
+					>
 						<input
 							type="checkbox"
 							bind:checked={audioVisualEnabled}
-							class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+							class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
 						/>
 						<div>
-							<span class="font-medium text-gray-900">A/V Support</span>
-							<span class="block text-sm text-gray-500">+{formatCurrency(pricing.addons.audioVisualSupport)}</span>
+							<span class="font-medium text-slate-900">A/V Support</span>
+							<span class="block text-sm text-slate-500"
+								>+{formatCurrency(pricing.addons.audioVisualSupport)}</span
+							>
 						</div>
 					</label>
 
-					<label class="flex items-center gap-3 rounded-lg border border-gray-200 p-3 cursor-pointer hover:bg-gray-50">
+					<label
+						class="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 p-3 hover:bg-slate-50"
+					>
 						<input
 							type="checkbox"
 							bind:checked={liveMusicianEnabled}
-							class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+							class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
 						/>
 						<div>
-							<span class="font-medium text-gray-900">Live Musician</span>
-							<span class="block text-sm text-gray-500">+{formatCurrency(pricing.addons.liveMusician)}</span>
+							<span class="font-medium text-slate-900">Live Musician</span>
+							<span class="block text-sm text-slate-500"
+								>+{formatCurrency(pricing.addons.liveMusician)}</span
+							>
 						</div>
 					</label>
 
-					<div class="flex items-center gap-3 rounded-lg border border-gray-200 p-3">
+					<div class="flex items-center gap-3 rounded-lg border border-slate-200 p-3">
 						<div class="flex-1">
-							<span class="font-medium text-gray-900">Wooden USB Drives</span>
-							<span class="block text-sm text-gray-500">
-								{selectedTier === 'legacy' ? '1 included, ' : ''}+{formatCurrency(pricing.addons.woodenUsbDrives)} first
+							<span class="font-medium text-slate-900">Wooden USB Drives</span>
+							<span class="block text-sm text-slate-500">
+								{selectedTier === 'legacy' ? '1 included, ' : ''}+{formatCurrency(
+									pricing.addons.woodenUsbDrives
+								)} first
 							</span>
 						</div>
 						<input
@@ -708,69 +747,70 @@
 							min="0"
 							max="10"
 							bind:value={woodenUsbCount}
-							class="w-16 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-center"
+							class="w-16 rounded-md border-slate-300 text-center shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm"
 						/>
 					</div>
 				</div>
 			</div>
 
 			<!-- Price Breakdown -->
-			<div class="rounded-lg border border-blue-200 bg-blue-50 p-4">
-				<h4 class="mb-3 font-medium text-gray-900">Price Breakdown</h4>
+			<div class="rounded-lg border border-sky-200 bg-sky-50 p-4">
+				<h4 class="mb-3 font-medium text-slate-900">Price Breakdown</h4>
 				<div class="space-y-2">
 					{#each bookingItems as item}
 						<div class="flex justify-between text-sm">
-							<span class="text-gray-700">
+							<span class="text-slate-700">
 								{item.name}
 								{#if item.quantity > 1}
-									<span class="text-gray-500">({item.quantity}x {formatCurrency(item.price)})</span>
+									<span class="text-slate-500">({item.quantity}x {formatCurrency(item.price)})</span
+									>
 								{/if}
 							</span>
-							<span class="font-medium text-gray-900">{formatCurrency(item.total)}</span>
+							<span class="font-medium text-slate-900">{formatCurrency(item.total)}</span>
 						</div>
 					{/each}
-					<div class="border-t border-blue-200 pt-2 mt-2">
+					<div class="mt-2 border-t border-sky-200 pt-2">
 						<div class="flex justify-between">
-							<span class="text-lg font-bold text-gray-900">Total</span>
-							<span class="text-xl font-bold text-blue-600">{formatCurrency(totalPrice)}</span>
+							<span class="text-lg font-bold text-slate-900">Total</span>
+							<span class="text-xl font-bold text-sky-600">{formatCurrency(totalPrice)}</span>
 						</div>
 					</div>
 				</div>
 			</div>
 
 			<!-- Invoice Details -->
-			<div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
-				<h4 class="mb-3 font-medium text-gray-900 flex items-center gap-2">
-					<FileText class="h-4 w-4 text-gray-500" />
+			<div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+				<h4 class="mb-3 flex items-center gap-2 font-medium text-slate-900">
+					<FileText class="h-4 w-4 text-slate-500" />
 					Invoice Details
 				</h4>
 				<div class="grid gap-4 sm:grid-cols-2">
 					<div>
-						<label class="block text-sm font-medium text-gray-700">Customer Email *</label>
+						<label class="block text-sm font-medium text-slate-700">Customer Email *</label>
 						<input
 							type="email"
 							bind:value={customerEmail}
 							placeholder="customer@example.com"
-							class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+							class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm"
 						/>
 					</div>
 					<div>
-						<label class="block text-sm font-medium text-gray-700">Customer Name</label>
+						<label class="block text-sm font-medium text-slate-700">Customer Name</label>
 						<input
 							type="text"
 							bind:value={customerName}
 							placeholder="John Doe"
-							class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+							class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 sm:text-sm"
 						/>
 					</div>
 				</div>
-				<label class="mt-3 flex items-center gap-2 cursor-pointer">
+				<label class="mt-3 flex cursor-pointer items-center gap-2">
 					<input
 						type="checkbox"
 						bind:checked={sendEmail}
-						class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+						class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
 					/>
-					<span class="text-sm text-gray-700">Send invoice email to customer</span>
+					<span class="text-sm text-slate-700">Send invoice email to customer</span>
 				</label>
 			</div>
 
@@ -779,14 +819,14 @@
 				<button
 					onclick={saveSchedule}
 					disabled={isSaving || isCreatingInvoice}
-					class="rounded-md bg-gray-600 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-50"
+					class="rounded-md bg-slate-600 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus:ring-2 focus:ring-slate-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
 				>
 					{isSaving ? 'Saving...' : 'Save Schedule Only'}
 				</button>
 				<button
 					onclick={createInvoice}
 					disabled={isSaving || isCreatingInvoice || !customerEmail.trim()}
-					class="flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50"
+					class="flex items-center gap-2 rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700 focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
 				>
 					<Send class="h-4 w-4" />
 					{isCreatingInvoice ? 'Creating Invoice...' : 'Save & Create Invoice'}
@@ -794,7 +834,7 @@
 				<button
 					onclick={cancelEditing}
 					disabled={isSaving || isCreatingInvoice}
-					class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-50"
+					class="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:ring-2 focus:ring-slate-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
 				>
 					Cancel
 				</button>

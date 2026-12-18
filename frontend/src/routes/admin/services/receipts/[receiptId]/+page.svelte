@@ -4,14 +4,28 @@ RECEIPT DETAIL PAGE
 View receipt details with print/PDF functionality
 -->
 <script lang="ts">
-	import AdminLayout from '$lib/components/admin/AdminLayout.svelte';
-	import { goto } from '$app/navigation';
+	import AdminPage from '$lib/components/admin/AdminPage.svelte';
+	import {
+		AdminIcon,
+		Alert,
+		Badge,
+		Button,
+		Card,
+		SectionHeader,
+		checkboxClass,
+		tableClass,
+		tbodyRowClass,
+		tdClass,
+		textareaClass,
+		thClass,
+		theadRowClass
+	} from '$lib/components/admin/ui';
 
 	let { data } = $props();
-	const receipt = data.receipt;
+	const receipt = $derived(data.receipt);
 
 	// Note state
-	let noteContent = $state(receipt.receiptNote?.content || '');
+	let noteContent = $state(data.receipt.receiptNote?.content || '');
 	let isEditingNote = $state(false);
 	let isSavingNote = $state(false);
 	let noteSaveStatus = $state<'idle' | 'saved' | 'error'>('idle');
@@ -24,7 +38,9 @@ View receipt details with print/PDF functionality
 		try {
 			await navigator.clipboard.writeText(publicUrl);
 			linkCopied = true;
-			setTimeout(() => { linkCopied = false; }, 3000);
+			setTimeout(() => {
+				linkCopied = false;
+			}, 3000);
 		} catch (e) {
 			// Fallback for older browsers
 			const input = document.createElement('input');
@@ -34,7 +50,9 @@ View receipt details with print/PDF functionality
 			document.execCommand('copy');
 			document.body.removeChild(input);
 			linkCopied = true;
-			setTimeout(() => { linkCopied = false; }, 3000);
+			setTimeout(() => {
+				linkCopied = false;
+			}, 3000);
 		}
 	}
 
@@ -74,7 +92,10 @@ View receipt details with print/PDF functionality
 	// Generate receipt number
 	function getReceiptNumber(): string {
 		const id = receipt.paymentIntentId || receipt.checkoutSessionId || receipt.id;
-		const shortId = id.replace(/^(pi_|cs_)/, '').substring(0, 8).toUpperCase();
+		const shortId = id
+			.replace(/^(pi_|cs_)/, '')
+			.substring(0, 8)
+			.toUpperCase();
 		const date = receipt.paidAt ? new Date(receipt.paidAt) : new Date();
 		const dateStr = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
 		return `TS-${dateStr}-${shortId}`;
@@ -84,7 +105,7 @@ View receipt details with print/PDF functionality
 	async function saveNote() {
 		isSavingNote = true;
 		noteSaveStatus = 'idle';
-		
+
 		try {
 			const response = await fetch(`/api/admin/receipts/${receipt.id}/note`, {
 				method: 'POST',
@@ -95,7 +116,9 @@ View receipt details with print/PDF functionality
 			if (response.ok) {
 				noteSaveStatus = 'saved';
 				isEditingNote = false;
-				setTimeout(() => { noteSaveStatus = 'idle'; }, 3000);
+				setTimeout(() => {
+					noteSaveStatus = 'idle';
+				}, 3000);
 			} else {
 				noteSaveStatus = 'error';
 			}
@@ -108,19 +131,22 @@ View receipt details with print/PDF functionality
 
 	// Get booking items from calculatorConfig
 	function getBookingItems() {
-		if (receipt.calculatorConfig?.bookingItems?.length > 0) {
-			return receipt.calculatorConfig.bookingItems;
+		const items = receipt.calculatorConfig?.bookingItems;
+		if (items && items.length > 0) {
+			return items;
 		}
 		// Fallback: create single line item from total
-		return [{
-			name: 'Memorial Livestream Service',
-			price: receipt.amount || 0,
-			quantity: 1,
-			total: receipt.amount || 0
-		}];
+		return [
+			{
+				name: 'Memorial Livestream Service',
+				price: receipt.amount || 0,
+				quantity: 1,
+				total: receipt.amount || 0
+			}
+		];
 	}
 
-	const bookingItems = getBookingItems();
+	const bookingItems = $derived(getBookingItems());
 </script>
 
 <svelte:head>
@@ -130,7 +156,8 @@ View receipt details with print/PDF functionality
 			body * {
 				visibility: hidden;
 			}
-			.receipt-printable, .receipt-printable * {
+			.receipt-printable,
+			.receipt-printable * {
 				visibility: visible;
 			}
 			.receipt-printable {
@@ -147,67 +174,80 @@ View receipt details with print/PDF functionality
 	</style>
 </svelte:head>
 
-<AdminLayout
-	title="Receipt Details"
+<AdminPage
+	title="Receipt {getReceiptNumber()}"
 	subtitle="View and print payment receipt"
+	breadcrumbs={[
+		{ label: 'Admin', href: '/admin' },
+		{ label: 'Services' },
+		{ label: 'Receipts', href: '/admin/services/receipts' },
+		{ label: receipt.lovedOneName || 'Receipt' }
+	]}
 	actions={[
 		{
 			label: linkCopied ? 'Link Copied!' : 'Copy Public Link',
-			icon: linkCopied ? '✓' : '🔗',
-			variant: linkCopied ? 'success' : 'secondary',
+			icon: linkCopied ? 'check' : 'link',
 			onclick: copyPublicLink
 		},
 		{
 			label: 'Print Receipt',
-			icon: '🖨️',
+			icon: 'print',
 			variant: 'primary',
 			onclick: printReceipt
 		},
 		{
 			label: 'Save as PDF',
-			icon: '📄',
+			icon: 'download',
 			onclick: downloadPDF
-		},
-		{
-			label: 'Back to Receipts',
-			icon: '←',
-			onclick: () => goto('/admin/services/receipts')
 		}
 	]}
 >
 	<!-- Printable Receipt -->
-	<div class="receipt-printable">
-		<div class="receipt-container">
+	<div class="receipt-printable mx-auto max-w-3xl">
+		<div class="mb-6 rounded-lg border border-slate-200 bg-white p-6 sm:p-10">
 			<!-- Header -->
-			<div class="receipt-header">
-				<div class="company-info">
-					<h1 class="company-name">Tributestream</h1>
-					<p class="company-tagline">Memorial Livestreaming Services</p>
+			<div
+				class="mb-6 flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-900 pb-6"
+			>
+				<div>
+					<h2 class="text-3xl font-bold text-slate-900">Tributestream</h2>
+					<p class="text-sm text-slate-500">Memorial Livestreaming Services</p>
 				</div>
-				<div class="receipt-meta">
-					<div class="receipt-badge">RECEIPT</div>
-					<div class="receipt-number">{getReceiptNumber()}</div>
+				<div class="text-right">
+					<div
+						class="inline-block rounded bg-slate-900 px-3 py-1 text-xs font-bold tracking-widest text-white"
+					>
+						RECEIPT
+					</div>
+					<div class="mt-2 font-mono text-sm text-slate-600">{getReceiptNumber()}</div>
 				</div>
 			</div>
 
 			<!-- Status Banner -->
-			<div class="status-banner status-{receipt.status}">
+			<div
+				class="mb-6 flex items-center gap-2 rounded-md px-4 py-3 text-sm font-semibold {receipt.status ===
+				'paid'
+					? 'bg-green-50 text-green-800'
+					: receipt.status === 'payment_failed'
+						? 'bg-red-50 text-red-800'
+						: 'bg-amber-50 text-amber-800'}"
+			>
 				{#if receipt.status === 'paid'}
-					✅ Payment Successful
+					<AdminIcon name="complete" size={18} /> Payment Successful
 				{:else if receipt.status === 'payment_failed'}
-					❌ Payment Failed
+					<AdminIcon name="incomplete" size={18} /> Payment Failed
 				{:else}
-					⏳ {receipt.status}
+					<AdminIcon name="clock" size={18} /> {receipt.status}
 				{/if}
 			</div>
 
 			<!-- Two Column Layout -->
-			<div class="receipt-columns">
+			<div class="mb-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
 				<!-- Customer Info -->
-				<div class="info-section">
-					<h3>Bill To</h3>
-					<div class="info-content">
-						<p class="customer-name">{receipt.ownerName || 'Customer'}</p>
+				<div>
+					<h3 class="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Bill To</h3>
+					<div class="space-y-0.5 text-sm text-slate-700">
+						<p class="font-semibold text-slate-900">{receipt.ownerName || 'Customer'}</p>
 						<p>{receipt.ownerEmail}</p>
 						{#if receipt.ownerPhone}
 							<p>{receipt.ownerPhone}</p>
@@ -216,40 +256,48 @@ View receipt details with print/PDF functionality
 				</div>
 
 				<!-- Payment Info -->
-				<div class="info-section">
-					<h3>Payment Details</h3>
-					<div class="info-content">
+				<div>
+					<h3 class="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+						Payment Details
+					</h3>
+					<div class="space-y-0.5 text-sm text-slate-700">
 						<p><strong>Date:</strong> {formatDate(receipt.paidAt)}</p>
 						<p><strong>Method:</strong> Credit Card (Stripe)</p>
 						{#if receipt.paymentIntentId}
-							<p class="payment-id"><strong>Transaction:</strong> {receipt.paymentIntentId}</p>
+							<p class="text-xs break-all">
+								<strong>Transaction:</strong>
+								<span class="font-mono">{receipt.paymentIntentId}</span>
+							</p>
 						{/if}
 					</div>
 				</div>
 			</div>
 
 			<!-- Memorial Info -->
-			<div class="memorial-section">
-				<h3>Memorial Service</h3>
-				<div class="memorial-details">
-					<div class="memorial-name">
-						<span class="label">In Memory of</span>
-						<span class="value">{receipt.lovedOneName}</span>
+			<div class="mb-6 rounded-md bg-slate-50 p-4">
+				<h3 class="mb-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+					Memorial Service
+				</h3>
+				<div class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+					<div>
+						<span class="block text-xs text-slate-500">In Memory of</span>
+						<span class="font-semibold text-slate-900">{receipt.lovedOneName}</span>
 					</div>
 					{#if receipt.memorialDate || receipt.memorialTime}
-						<div class="memorial-datetime">
-							<span class="label">Service Date</span>
-							<span class="value">
-								{receipt.memorialDate || ''} {receipt.memorialTime ? `at ${receipt.memorialTime}` : ''}
+						<div>
+							<span class="block text-xs text-slate-500">Service Date</span>
+							<span class="text-slate-800">
+								{receipt.memorialDate || ''}
+								{receipt.memorialTime ? `at ${receipt.memorialTime}` : ''}
 							</span>
 						</div>
 					{/if}
 					{#if receipt.memorialLocationName}
-						<div class="memorial-location">
-							<span class="label">Location</span>
-							<span class="value">{receipt.memorialLocationName}</span>
+						<div>
+							<span class="block text-xs text-slate-500">Location</span>
+							<span class="text-slate-800">{receipt.memorialLocationName}</span>
 							{#if receipt.memorialLocationAddress}
-								<span class="address">{receipt.memorialLocationAddress}</span>
+								<span class="block text-xs text-slate-500">{receipt.memorialLocationAddress}</span>
 							{/if}
 						</div>
 					{/if}
@@ -257,31 +305,35 @@ View receipt details with print/PDF functionality
 			</div>
 
 			<!-- Line Items -->
-			<div class="line-items-section">
-				<h3>Services</h3>
-				<table class="line-items">
+			<div class="mb-6">
+				<h3 class="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Services</h3>
+				<table class={tableClass}>
 					<thead>
-						<tr>
-							<th>Description</th>
-							<th class="text-center">Qty</th>
-							<th class="text-right">Unit Price</th>
-							<th class="text-right">Amount</th>
+						<tr class={theadRowClass}>
+							<th class={thClass}>Description</th>
+							<th class="{thClass} text-center">Qty</th>
+							<th class="{thClass} text-right">Unit Price</th>
+							<th class="{thClass} text-right">Amount</th>
 						</tr>
 					</thead>
 					<tbody>
-						{#each bookingItems as item}
-							<tr>
-								<td>{item.name}</td>
-								<td class="text-center">{item.quantity || 1}</td>
-								<td class="text-right">${Number(item.price || 0).toFixed(2)}</td>
-								<td class="text-right">${Number(item.total || item.price || 0).toFixed(2)}</td>
+						{#each bookingItems as item, i (i)}
+							<tr class={tbodyRowClass}>
+								<td class={tdClass}>{item.name}</td>
+								<td class="{tdClass} text-center">{item.quantity || 1}</td>
+								<td class="{tdClass} text-right">${Number(item.price || 0).toFixed(2)}</td>
+								<td class="{tdClass} text-right"
+									>${Number(item.total || item.price || 0).toFixed(2)}</td
+								>
 							</tr>
 						{/each}
 					</tbody>
 					<tfoot>
-						<tr class="total-row">
-							<td colspan="3"><strong>Total Paid</strong></td>
-							<td class="text-right total-amount">${Number(receipt.amount || 0).toFixed(2)}</td>
+						<tr class="border-t-2 border-slate-900">
+							<td colspan="3" class="{tdClass} font-semibold">Total Paid</td>
+							<td class="{tdClass} text-right text-lg font-bold text-slate-900">
+								${Number(receipt.amount || 0).toFixed(2)}
+							</td>
 						</tr>
 					</tfoot>
 				</table>
@@ -289,87 +341,103 @@ View receipt details with print/PDF functionality
 
 			<!-- Admin Note (Printable if enabled) -->
 			{#if noteContent && includeNoteInPrint}
-				<div class="receipt-note printable-note">
-					<h3>Notes</h3>
-					<p>{noteContent}</p>
+				<div class="mb-6 rounded-md border border-slate-200 p-4">
+					<h3 class="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Notes</h3>
+					<p class="text-sm whitespace-pre-wrap text-slate-700">{noteContent}</p>
 				</div>
 			{/if}
 
 			<!-- Footer -->
-			<div class="receipt-footer">
-				<p class="thank-you">Thank you for choosing Tributestream</p>
-				<p class="contact">Questions? Contact us at support@tributestream.com</p>
-				<p class="url">www.tributestream.com</p>
+			<div class="border-t border-slate-200 pt-6 text-center text-sm text-slate-500">
+				<p class="font-semibold text-slate-800">Thank you for choosing Tributestream</p>
+				<p>Questions? Contact us at support@tributestream.com</p>
+				<p>www.tributestream.com</p>
 			</div>
 		</div>
 
 		<!-- Payment History (Admin Only - Not Printed) -->
 		{#if receipt.paymentHistory && receipt.paymentHistory.length > 0}
-			<div class="payment-history no-print">
-				<h3>Payment History</h3>
-				<table class="history-table">
-					<thead>
-						<tr>
-							<th>Date</th>
-							<th>Status</th>
-							<th>Amount</th>
-							<th>Transaction ID</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each receipt.paymentHistory as payment}
-							<tr class="status-row-{payment.status}">
-								<td>{formatShortDate(payment.paidAt || payment.failedAt || payment.actionRequiredAt)}</td>
-								<td>
-									{#if payment.status === 'succeeded'}
-										<span class="badge badge-success">Succeeded</span>
-									{:else if payment.status === 'failed'}
-										<span class="badge badge-error">Failed</span>
-									{:else}
-										<span class="badge badge-warning">{payment.status}</span>
-									{/if}
-								</td>
-								<td>${Number(payment.amount || 0).toFixed(2)}</td>
-								<td class="mono">{payment.paymentIntentId || payment.checkoutSessionId || '-'}</td>
+			<Card class="no-print mb-6">
+				<SectionHeader title="Payment History" icon="payment" />
+				<div class="overflow-x-auto">
+					<table class={tableClass}>
+						<thead>
+							<tr class={theadRowClass}>
+								<th class={thClass}>Date</th>
+								<th class={thClass}>Status</th>
+								<th class={thClass}>Amount</th>
+								<th class={thClass}>Transaction ID</th>
 							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
+						</thead>
+						<tbody>
+							{#each receipt.paymentHistory as payment, i (i)}
+								<tr class={tbodyRowClass}>
+									<td class={tdClass}>
+										{formatShortDate(
+											payment.paidAt || payment.failedAt || payment.actionRequiredAt
+										)}
+									</td>
+									<td class={tdClass}>
+										{#if payment.status === 'succeeded'}
+											<Badge variant="success">Succeeded</Badge>
+										{:else if payment.status === 'failed'}
+											<Badge variant="danger">Failed</Badge>
+										{:else}
+											<Badge variant="warning">{payment.status}</Badge>
+										{/if}
+									</td>
+									<td class={tdClass}>${Number(payment.amount || 0).toFixed(2)}</td>
+									<td class="{tdClass} font-mono text-xs break-all">
+										{payment.paymentIntentId || payment.checkoutSessionId || '-'}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</Card>
 		{/if}
 
 		<!-- Admin Notes Section (Not Printed) -->
-		<div class="admin-notes-section no-print">
-			<div class="notes-header">
-				<h3>📝 Admin Notes</h3>
-				<label class="print-toggle">
-					<input type="checkbox" bind:checked={includeNoteInPrint} />
-					Include in print
-				</label>
-			</div>
-			
+		<Card class="no-print mb-6">
+			<SectionHeader title="Admin Notes" icon="edit">
+				{#snippet actions()}
+					<label class="inline-flex items-center gap-2 text-sm text-slate-600">
+						<input type="checkbox" class={checkboxClass} bind:checked={includeNoteInPrint} />
+						Include in print
+					</label>
+				{/snippet}
+			</SectionHeader>
+
 			{#if isEditingNote}
-				<div class="note-editor">
+				<div class="flex flex-col gap-3">
 					<textarea
+						class={textareaClass}
+						aria-label="Receipt note"
 						bind:value={noteContent}
 						placeholder="Add a note for this receipt (e.g., special requests, follow-up needed, payment method details...)"
 						rows="4"
 					></textarea>
-					<div class="note-actions">
-						<button class="btn btn-primary" onclick={saveNote} disabled={isSavingNote}>
-							{isSavingNote ? 'Saving...' : 'Save Note'}
-						</button>
-						<button class="btn btn-secondary" onclick={() => { isEditingNote = false; noteContent = receipt.receiptNote?.content || ''; }}>
+					<div class="flex flex-wrap gap-2">
+						<Button variant="primary" icon="save" onclick={saveNote} loading={isSavingNote}>
+							Save Note
+						</Button>
+						<Button
+							onclick={() => {
+								isEditingNote = false;
+								noteContent = receipt.receiptNote?.content || '';
+							}}
+						>
 							Cancel
-						</button>
+						</Button>
 					</div>
 				</div>
 			{:else}
-				<div class="note-display">
+				<div class="flex flex-col items-start gap-3">
 					{#if noteContent}
-						<p class="note-content">{noteContent}</p>
+						<p class="text-sm whitespace-pre-wrap text-slate-700">{noteContent}</p>
 						{#if receipt.receiptNote?.updatedAt}
-							<p class="note-meta">
+							<p class="text-xs text-slate-500">
 								Last updated: {formatDate(receipt.receiptNote.updatedAt)}
 								{#if receipt.receiptNote.updatedByEmail}
 									by {receipt.receiptNote.updatedByEmail}
@@ -377,495 +445,31 @@ View receipt details with print/PDF functionality
 							</p>
 						{/if}
 					{:else}
-						<p class="no-note">No notes added yet.</p>
+						<p class="text-sm text-slate-500 italic">No notes added yet.</p>
 					{/if}
-					<button class="btn btn-secondary" onclick={() => isEditingNote = true}>
+					<Button icon="edit" onclick={() => (isEditingNote = true)}>
 						{noteContent ? 'Edit Note' : 'Add Note'}
-					</button>
+					</Button>
 				</div>
 			{/if}
-			
+
 			{#if noteSaveStatus === 'saved'}
-				<div class="save-status success">✓ Note saved successfully</div>
+				<Alert variant="success" class="mt-3">Note saved successfully</Alert>
 			{:else if noteSaveStatus === 'error'}
-				<div class="save-status error">✗ Failed to save note</div>
+				<Alert variant="danger" class="mt-3">Failed to save note</Alert>
 			{/if}
-		</div>
+		</Card>
 
 		<!-- Admin Actions -->
-		<div class="admin-actions no-print">
-			<a href="/admin/services/memorials/{receipt.memorialId}" class="action-link">
-				View Memorial Details →
-			</a>
+		<div class="no-print flex flex-wrap gap-3">
+			<Button href="/admin/services/memorials/{receipt.memorialId}" icon="memorials">
+				View Memorial Details
+			</Button>
 			{#if receipt.ownerUid}
-				<a href="/admin/users/memorial-owners/{receipt.ownerUid}" class="action-link">
-					View Customer Profile →
-				</a>
+				<Button href="/admin/users/memorial-owners/{receipt.ownerUid}" icon="user">
+					View Customer Profile
+				</Button>
 			{/if}
 		</div>
 	</div>
-</AdminLayout>
-
-<style>
-	.receipt-container {
-		max-width: 800px;
-		margin: 0 auto;
-		background: white;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.5rem;
-		padding: 2rem;
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-	}
-
-	.receipt-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: flex-start;
-		margin-bottom: 1.5rem;
-		padding-bottom: 1.5rem;
-		border-bottom: 2px solid #e2e8f0;
-	}
-
-	.company-name {
-		font-size: 1.75rem;
-		font-weight: 700;
-		color: #667eea;
-		margin: 0;
-	}
-
-	.company-tagline {
-		color: #718096;
-		margin: 0.25rem 0 0;
-		font-size: 0.875rem;
-	}
-
-	.receipt-meta {
-		text-align: right;
-	}
-
-	.receipt-badge {
-		display: inline-block;
-		background: #667eea;
-		color: white;
-		padding: 0.25rem 0.75rem;
-		border-radius: 0.25rem;
-		font-weight: 600;
-		font-size: 0.75rem;
-		letter-spacing: 0.05em;
-	}
-
-	.receipt-number {
-		font-family: monospace;
-		font-size: 0.875rem;
-		color: #4a5568;
-		margin-top: 0.5rem;
-	}
-
-	.status-banner {
-		padding: 0.75rem 1rem;
-		border-radius: 0.375rem;
-		font-weight: 600;
-		text-align: center;
-		margin-bottom: 1.5rem;
-	}
-
-	.status-banner.status-paid {
-		background: #c6f6d5;
-		color: #22543d;
-	}
-
-	.status-banner.status-payment_failed {
-		background: #fed7d7;
-		color: #742a2a;
-	}
-
-	.receipt-columns {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 2rem;
-		margin-bottom: 1.5rem;
-	}
-
-	.info-section h3 {
-		font-size: 0.75rem;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: #718096;
-		margin: 0 0 0.5rem;
-	}
-
-	.info-content p {
-		margin: 0.25rem 0;
-		color: #2d3748;
-	}
-
-	.customer-name {
-		font-weight: 600;
-		font-size: 1.125rem;
-	}
-
-	.payment-id {
-		font-size: 0.75rem;
-		word-break: break-all;
-	}
-
-	.memorial-section {
-		background: #f7fafc;
-		border-radius: 0.375rem;
-		padding: 1.25rem;
-		margin-bottom: 1.5rem;
-	}
-
-	.memorial-section h3 {
-		font-size: 0.75rem;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: #718096;
-		margin: 0 0 1rem;
-	}
-
-	.memorial-details {
-		display: grid;
-		gap: 0.75rem;
-	}
-
-	.memorial-details .label {
-		display: block;
-		font-size: 0.75rem;
-		color: #718096;
-	}
-
-	.memorial-details .value {
-		display: block;
-		font-weight: 600;
-		color: #2d3748;
-	}
-
-	.memorial-details .address {
-		display: block;
-		font-size: 0.875rem;
-		color: #4a5568;
-	}
-
-	.line-items-section h3 {
-		font-size: 0.75rem;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: #718096;
-		margin: 0 0 0.75rem;
-	}
-
-	.line-items {
-		width: 100%;
-		border-collapse: collapse;
-	}
-
-	.line-items th,
-	.line-items td {
-		padding: 0.75rem;
-		text-align: left;
-		border-bottom: 1px solid #e2e8f0;
-	}
-
-	.line-items th {
-		font-size: 0.75rem;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: #718096;
-		font-weight: 600;
-	}
-
-	.line-items .text-right {
-		text-align: right;
-	}
-
-	.line-items tfoot td {
-		border-bottom: none;
-		border-top: 2px solid #e2e8f0;
-	}
-
-	.total-row td {
-		padding-top: 1rem;
-	}
-
-	.total-amount {
-		font-size: 1.5rem;
-		font-weight: 700;
-		color: #667eea;
-	}
-
-	.receipt-footer {
-		margin-top: 2rem;
-		padding-top: 1.5rem;
-		border-top: 1px solid #e2e8f0;
-		text-align: center;
-	}
-
-	.receipt-footer p {
-		margin: 0.25rem 0;
-	}
-
-	.thank-you {
-		font-weight: 600;
-		color: #2d3748;
-	}
-
-	.contact, .url {
-		font-size: 0.875rem;
-		color: #718096;
-	}
-
-	/* Payment History (Admin View) */
-	.payment-history {
-		max-width: 800px;
-		margin: 2rem auto 0;
-		background: white;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.5rem;
-		padding: 1.5rem;
-	}
-
-	.payment-history h3 {
-		margin: 0 0 1rem;
-		font-size: 1rem;
-		color: #2d3748;
-	}
-
-	.history-table {
-		width: 100%;
-		border-collapse: collapse;
-		font-size: 0.875rem;
-	}
-
-	.history-table th,
-	.history-table td {
-		padding: 0.5rem;
-		text-align: left;
-		border-bottom: 1px solid #e2e8f0;
-	}
-
-	.history-table th {
-		font-weight: 600;
-		color: #4a5568;
-	}
-
-	.mono {
-		font-family: monospace;
-		font-size: 0.75rem;
-	}
-
-	.badge {
-		display: inline-block;
-		padding: 0.125rem 0.5rem;
-		border-radius: 0.25rem;
-		font-size: 0.75rem;
-		font-weight: 600;
-	}
-
-	.badge-success {
-		background: #c6f6d5;
-		color: #22543d;
-	}
-
-	.badge-error {
-		background: #fed7d7;
-		color: #742a2a;
-	}
-
-	.badge-warning {
-		background: #fefcbf;
-		color: #744210;
-	}
-
-	/* Admin Actions */
-	.admin-actions {
-		max-width: 800px;
-		margin: 1.5rem auto 0;
-		display: flex;
-		gap: 1rem;
-	}
-
-	.action-link {
-		color: #667eea;
-		text-decoration: none;
-		font-weight: 500;
-		font-size: 0.875rem;
-	}
-
-	.action-link:hover {
-		text-decoration: underline;
-	}
-
-	.text-center {
-		text-align: center;
-	}
-
-	/* Receipt Note (Printable) */
-	.receipt-note {
-		margin-top: 1.5rem;
-		padding: 1rem;
-		background: #f7fafc;
-		border-radius: 0.375rem;
-		border-left: 4px solid #667eea;
-	}
-
-	.receipt-note h3 {
-		font-size: 0.75rem;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: #718096;
-		margin: 0 0 0.5rem;
-	}
-
-	.receipt-note p {
-		margin: 0;
-		color: #2d3748;
-		white-space: pre-wrap;
-	}
-
-	/* Admin Notes Section */
-	.admin-notes-section {
-		max-width: 800px;
-		margin: 2rem auto 0;
-		background: white;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.5rem;
-		padding: 1.5rem;
-	}
-
-	.notes-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		margin-bottom: 1rem;
-	}
-
-	.notes-header h3 {
-		margin: 0;
-		font-size: 1rem;
-		color: #2d3748;
-	}
-
-	.print-toggle {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		font-size: 0.875rem;
-		color: #4a5568;
-		cursor: pointer;
-	}
-
-	.print-toggle input {
-		cursor: pointer;
-	}
-
-	.note-editor textarea {
-		width: 100%;
-		padding: 0.75rem;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.375rem;
-		font-size: 0.875rem;
-		resize: vertical;
-		font-family: inherit;
-	}
-
-	.note-editor textarea:focus {
-		outline: none;
-		border-color: #667eea;
-		box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-	}
-
-	.note-actions {
-		display: flex;
-		gap: 0.5rem;
-		margin-top: 0.75rem;
-	}
-
-	.btn {
-		padding: 0.5rem 1rem;
-		border-radius: 0.375rem;
-		font-size: 0.875rem;
-		font-weight: 500;
-		cursor: pointer;
-		border: none;
-		transition: background 0.2s;
-	}
-
-	.btn-primary {
-		background: #667eea;
-		color: white;
-	}
-
-	.btn-primary:hover {
-		background: #5a67d8;
-	}
-
-	.btn-primary:disabled {
-		background: #a0aec0;
-		cursor: not-allowed;
-	}
-
-	.btn-secondary {
-		background: #e2e8f0;
-		color: #4a5568;
-	}
-
-	.btn-secondary:hover {
-		background: #cbd5e0;
-	}
-
-	.note-display .note-content {
-		background: #f7fafc;
-		padding: 1rem;
-		border-radius: 0.375rem;
-		margin: 0 0 0.5rem;
-		white-space: pre-wrap;
-		color: #2d3748;
-	}
-
-	.note-display .note-meta {
-		font-size: 0.75rem;
-		color: #718096;
-		margin: 0 0 0.75rem;
-	}
-
-	.note-display .no-note {
-		color: #a0aec0;
-		font-style: italic;
-		margin: 0 0 0.75rem;
-	}
-
-	.save-status {
-		margin-top: 0.75rem;
-		padding: 0.5rem;
-		border-radius: 0.25rem;
-		font-size: 0.875rem;
-		text-align: center;
-	}
-
-	.save-status.success {
-		background: #c6f6d5;
-		color: #22543d;
-	}
-
-	.save-status.error {
-		background: #fed7d7;
-		color: #742a2a;
-	}
-
-	@media (max-width: 640px) {
-		.receipt-columns {
-			grid-template-columns: 1fr;
-			gap: 1rem;
-		}
-
-		.receipt-header {
-			flex-direction: column;
-			gap: 1rem;
-		}
-
-		.receipt-meta {
-			text-align: left;
-		}
-	}
-</style>
+</AdminPage>

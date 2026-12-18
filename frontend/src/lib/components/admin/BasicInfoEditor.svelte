@@ -1,4 +1,14 @@
 <script lang="ts">
+	import {
+		Alert,
+		Button,
+		Card,
+		Field,
+		SectionHeader,
+		inputClass,
+		selectClass,
+		textareaClass
+	} from './ui';
 	interface Memorial {
 		id: string;
 		lovedOneName: string;
@@ -102,65 +112,84 @@
 	}
 </script>
 
-<div class="card">
-	<div class="section-header">
-		<h2>📋 Basic Information</h2>
-		{#if !isEditing}
-			<button class="edit-btn-small" onclick={startEditing}>✏️ Edit</button>
-		{/if}
+{#snippet item(label: string, value: string)}
+	<div>
+		<dt class="text-xs font-semibold tracking-wide text-slate-500 uppercase">{label}</dt>
+		<dd class="text-sm break-words text-slate-800">{value}</dd>
 	</div>
+{/snippet}
+
+<Card class="mb-6">
+	<SectionHeader title="Basic Information" icon="memorials">
+		{#snippet actions()}
+			{#if !isEditing}
+				<Button size="sm" icon="edit" onclick={startEditing}>Edit</Button>
+			{/if}
+		{/snippet}
+	</SectionHeader>
 
 	{#if success}
-		<div class="success-message">{success}</div>
+		<Alert variant="success" class="mb-4">{success}</Alert>
 	{/if}
 	{#if error}
-		<div class="error-message">{error}</div>
+		<Alert variant="danger" class="mb-4">{error}</Alert>
 	{/if}
 
 	{#if isEditing}
-		<div class="display-form">
-			<div class="form-group">
-				<label for="loved-one-name">Loved One's Name *</label>
+		<div class="flex flex-col gap-4">
+			<Field
+				label="Loved One's Name"
+				id="loved-one-name"
+				required
+				hint="This never changes the memorial's URL. Use &quot;Change URL&quot; in Settings if the link itself needs to change."
+			>
 				<input
 					id="loved-one-name"
 					type="text"
+					class={inputClass}
 					bind:value={lovedOneName}
 					maxlength="200"
 					disabled={isSaving}
 					required
 				/>
-				<p class="help-text">
-					This never changes the memorial's URL. Use "Change URL" below if the link itself needs to
-					change.
-				</p>
+			</Field>
+
+			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				<Field label="Birth Date" id="birth-date">
+					<input
+						id="birth-date"
+						type="date"
+						class={inputClass}
+						bind:value={birthDate}
+						disabled={isSaving}
+					/>
+				</Field>
+				<Field label="Death Date" id="death-date">
+					<input
+						id="death-date"
+						type="date"
+						class={inputClass}
+						bind:value={deathDate}
+						disabled={isSaving}
+					/>
+				</Field>
 			</div>
 
-			<div class="grid">
-				<div class="form-group">
-					<label for="birth-date">Birth Date</label>
-					<input id="birth-date" type="date" bind:value={birthDate} disabled={isSaving} />
-				</div>
-				<div class="form-group">
-					<label for="death-date">Death Date</label>
-					<input id="death-date" type="date" bind:value={deathDate} disabled={isSaving} />
-				</div>
-			</div>
-
-			<div class="grid">
-				<div class="form-group">
-					<label for="family-contact-name">Family Contact Name</label>
+			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				<Field label="Family Contact Name" id="family-contact-name">
 					<input
 						id="family-contact-name"
 						type="text"
+						class={inputClass}
 						bind:value={familyContactName}
 						maxlength="200"
 						disabled={isSaving}
 					/>
-				</div>
-				<div class="form-group">
-					<label for="family-contact-preference">Preferred Contact Method</label>
+				</Field>
+				<Field label="Preferred Contact Method" id="family-contact-preference">
 					<select
 						id="family-contact-preference"
+						class={selectClass}
 						bind:value={familyContactPreference}
 						disabled={isSaving}
 					>
@@ -168,216 +197,80 @@
 						<option value="email">Email</option>
 						<option value="phone">Phone</option>
 					</select>
-				</div>
-				<div class="form-group">
-					<label for="family-contact-email">Family Contact Email</label>
+				</Field>
+				<Field label="Family Contact Email" id="family-contact-email">
 					<input
 						id="family-contact-email"
 						type="email"
+						class={inputClass}
 						bind:value={familyContactEmail}
 						disabled={isSaving}
 					/>
-				</div>
-				<div class="form-group">
-					<label for="family-contact-phone">Family Contact Phone</label>
+				</Field>
+				<Field label="Family Contact Phone" id="family-contact-phone">
 					<input
 						id="family-contact-phone"
 						type="tel"
+						class={inputClass}
 						bind:value={familyContactPhone}
 						maxlength="40"
 						disabled={isSaving}
 					/>
-				</div>
+				</Field>
 			</div>
 
-			<div class="form-group">
-				<label for="additional-notes">Additional Notes</label>
+			<Field label="Additional Notes" id="additional-notes" hint="{additionalNotes.length}/2000">
 				<textarea
 					id="additional-notes"
+					class={textareaClass}
 					bind:value={additionalNotes}
 					rows="4"
 					maxlength="2000"
 					disabled={isSaving}
 					placeholder="Any special instructions or additional information..."
 				></textarea>
-				<p class="help-text char-count">{additionalNotes.length}/2000</p>
-			</div>
+			</Field>
 
-			<div class="form-actions">
-				<button class="primary-btn" onclick={save} disabled={isSaving || !lovedOneName.trim()}>
-					{isSaving ? '⏳ Saving...' : '💾 Save Basic Information'}
-				</button>
-				<button onclick={cancelEditing} disabled={isSaving}>Cancel</button>
+			<div class="flex flex-wrap gap-2">
+				<Button
+					variant="primary"
+					icon="save"
+					onclick={save}
+					loading={isSaving}
+					disabled={!lovedOneName.trim()}
+					class="min-h-11 sm:min-h-0"
+				>
+					Save Basic Information
+				</Button>
+				<Button onclick={cancelEditing} disabled={isSaving} class="min-h-11 sm:min-h-0"
+					>Cancel</Button
+				>
 			</div>
 		</div>
 	{:else}
-		<div class="grid">
-			<div><strong>ID:</strong> {memorial.id}</div>
-			<div><strong>Loved One:</strong> {memorial.lovedOneName}</div>
-			<div><strong>Slug:</strong> {memorial.fullSlug}</div>
-			<div><strong>Birth Date:</strong> {memorial.birthDate || 'Not set'}</div>
-			<div><strong>Death Date:</strong> {memorial.deathDate || 'Not set'}</div>
-			<div><strong>Created:</strong> {formatDate(memorial.createdAt)}</div>
-			<div><strong>Updated:</strong> {formatDate(memorial.updatedAt)}</div>
-		</div>
-		<div class="contact-grid grid">
-			<div>
-				<strong>Family Contact:</strong>
-				{#if memorial.familyContactName}
-					{memorial.familyContactName}
-				{:else}
-					<em>not set</em>
-				{/if}
-			</div>
-			<div><strong>Email:</strong> {memorial.familyContactEmail || 'Not set'}</div>
-			<div><strong>Phone:</strong> {memorial.familyContactPhone || 'Not set'}</div>
-			<div><strong>Prefers:</strong> {memorial.familyContactPreference || 'Not set'}</div>
-		</div>
+		<dl class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			{@render item('Loved One', memorial.lovedOneName)}
+			{@render item('Slug', memorial.fullSlug)}
+			{@render item('Birth Date', memorial.birthDate || 'Not set')}
+			{@render item('Death Date', memorial.deathDate || 'Not set')}
+			{@render item('Created', formatDate(memorial.createdAt))}
+			{@render item('Updated', formatDate(memorial.updatedAt))}
+		</dl>
+		<dl
+			class="mt-4 grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2 lg:grid-cols-4"
+		>
+			{@render item('Family Contact', memorial.familyContactName || 'Not set')}
+			{@render item('Email', memorial.familyContactEmail || 'Not set')}
+			{@render item('Phone', memorial.familyContactPhone || 'Not set')}
+			{@render item('Prefers', memorial.familyContactPreference || 'Not set')}
+		</dl>
 		{#if memorial.additionalNotes}
-			<div class="notes-block">
-				<strong>Additional Notes:</strong>
-				<p>{memorial.additionalNotes}</p>
+			<div class="mt-4 rounded-md bg-slate-50 p-3">
+				<dt class="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+					Additional Notes
+				</dt>
+				<p class="mt-1 text-sm whitespace-pre-wrap text-slate-700">{memorial.additionalNotes}</p>
 			</div>
 		{/if}
 	{/if}
-</div>
-
-<style>
-	.card {
-		background: white;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.5rem;
-		padding: 1.5rem;
-		margin-bottom: 1.5rem;
-	}
-	h2 {
-		font-size: 1.25rem;
-		margin: 0 0 1rem 0;
-	}
-	.section-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		margin-bottom: 1rem;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-	}
-	.section-header h2 {
-		margin: 0;
-	}
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-		gap: 1rem;
-	}
-	.contact-grid {
-		margin-top: 0.75rem;
-	}
-	.notes-block {
-		margin-top: 1rem;
-		padding-top: 1rem;
-		border-top: 1px solid #e2e8f0;
-	}
-	.notes-block p {
-		white-space: pre-wrap;
-		color: #4a5568;
-		margin: 0.5rem 0 0 0;
-	}
-	.form-group {
-		margin-bottom: 1rem;
-	}
-	.form-group label {
-		display: block;
-		margin-bottom: 0.5rem;
-		font-weight: 600;
-		color: #4a5568;
-		font-size: 0.875rem;
-	}
-	.form-group input,
-	.form-group select,
-	.form-group textarea {
-		width: 100%;
-		padding: 0.625rem;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.375rem;
-		font-size: 0.875rem;
-		font-family: inherit;
-	}
-	.form-group textarea {
-		resize: vertical;
-	}
-	.form-group input:focus,
-	.form-group select:focus,
-	.form-group textarea:focus {
-		outline: none;
-		border-color: #3182ce;
-		box-shadow: 0 0 0 3px rgba(49, 130, 206, 0.1);
-	}
-	.form-group input:disabled,
-	.form-group select:disabled,
-	.form-group textarea:disabled {
-		background: #edf2f7;
-		cursor: not-allowed;
-	}
-	.help-text {
-		margin: 0.375rem 0 0 0;
-		font-size: 0.8125rem;
-		color: #718096;
-	}
-	.char-count {
-		text-align: right;
-	}
-	.form-actions {
-		display: flex;
-		gap: 0.75rem;
-		margin-top: 1rem;
-	}
-	button {
-		padding: 0.5rem 1rem;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.375rem;
-		background: white;
-		cursor: pointer;
-		transition: all 0.2s;
-	}
-	button:hover {
-		background: #f7fafc;
-	}
-	button:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-	button.primary-btn {
-		background: #3182ce;
-		color: white;
-		border-color: #3182ce;
-		font-weight: 600;
-	}
-	button.primary-btn:hover {
-		background: #2c5282;
-	}
-	button.edit-btn-small {
-		background: #3182ce;
-		color: white;
-		border-color: #3182ce;
-		padding: 0.375rem 0.75rem;
-		font-size: 0.875rem;
-	}
-	button.edit-btn-small:hover {
-		background: #2c5282;
-	}
-	.success-message {
-		padding: 0.75rem 1rem;
-		background: #c6f6d5;
-		color: #22543d;
-		border-radius: 0.375rem;
-		margin-bottom: 1rem;
-	}
-	.error-message {
-		padding: 0.75rem 1rem;
-		background: #fed7d7;
-		color: #742a2a;
-		border-radius: 0.375rem;
-		margin-bottom: 1rem;
-	}
-</style>
+</Card>

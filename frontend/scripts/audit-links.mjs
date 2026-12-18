@@ -26,7 +26,7 @@ function walk(dir, out = []) {
 
 // Build route matchers from +page.svelte / +server.ts files
 const routePatterns = walk(ROUTES)
-	.filter((f) => /\+(page\.svelte|server\.ts)$/.test(f))
+	.filter((f) => /\+(page(@[^.]*)?\.svelte|server\.ts)$/.test(f))
 	.map((f) => '/' + relative(ROUTES, f).split(sep).slice(0, -1).join('/'))
 	.map((r) => (r === '/' ? '/' : r))
 	.map((r) => {

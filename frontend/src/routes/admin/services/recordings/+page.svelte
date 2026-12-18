@@ -1,55 +1,51 @@
 <script lang="ts">
-	import AdminLayout from '$lib/components/admin/AdminLayout.svelte';
+	import AdminPage from '$lib/components/admin/AdminPage.svelte';
 	import RecordingPicker from '$lib/components/admin/RecordingPicker.svelte';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { Button, Card, EmptyState, AdminIcon, inputClass } from '$lib/components/admin/ui';
+	import { invalidateAll } from '$app/navigation';
 
 	let { data } = $props();
 
 	let search = $state('');
 
 	const filtered = $derived(
-		data.memorials.filter((m) =>
-			m.lovedOneName.toLowerCase().includes(search.trim().toLowerCase())
-		)
+		data.memorials.filter((m) => m.lovedOneName.toLowerCase().includes(search.trim().toLowerCase()))
 	);
-
-	function selectMemorial(id: string) {
-		goto(`/admin/services/recordings?memorialId=${id}`);
-	}
-
-	function clearSelection() {
-		goto('/admin/services/recordings');
-	}
 </script>
 
-<AdminLayout
-	title="Recording Picker"
+<AdminPage
+	title="Recordings"
 	subtitle="Select which Mux recordings are published on each memorial page"
 >
 	{#if data.selectedMemorial}
-		<div class="toolbar">
-			<button class="back-btn" onclick={clearSelection}>← All memorials</button>
-			<div class="selected-info">
-				<strong>{data.selectedMemorial.lovedOneName}</strong>
+		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+			<Button variant="ghost" size="sm" icon="back" href="/admin/services/recordings">
+				All memorials
+			</Button>
+			<div class="flex flex-wrap items-center gap-3 text-sm">
+				<strong class="text-slate-900">{data.selectedMemorial.lovedOneName}</strong>
 				{#if data.selectedMemorial.fullSlug}
 					<a
-						class="view-link"
+						class="inline-flex items-center gap-1 text-sky-700 hover:underline"
 						href={`/${data.selectedMemorial.fullSlug}`}
 						target="_blank"
 						rel="noopener noreferrer"
 					>
-						View public page ↗
+						View public page <AdminIcon name="external" size={13} />
 					</a>
 				{/if}
-				<a class="manage-link" href={`/admin/services/memorials/${data.selectedMemorial.id}`}>
-					Open memorial admin →
+				<a
+					class="inline-flex items-center gap-1 font-medium text-sky-700 hover:underline"
+					href={`/admin/services/memorials/${data.selectedMemorial.id}`}
+				>
+					Open memorial admin <AdminIcon name="chevron-right" size={14} />
 				</a>
 			</div>
 		</div>
 
-		<div class="card">
+		<Card>
 			{#if data.streams.length === 0}
-				<p class="empty">This memorial has no streams.</p>
+				<EmptyState icon="recordings" title="This memorial has no streams" />
 			{:else}
 				<RecordingPicker
 					memorialId={data.selectedMemorial.id}
@@ -58,143 +54,39 @@
 					onSaved={() => invalidateAll()}
 				/>
 			{/if}
-		</div>
+		</Card>
 	{:else}
-		<div class="card">
+		<Card>
 			<input
-				class="search"
-				type="text"
+				class="{inputClass} mb-4"
+				type="search"
+				aria-label="Search memorials"
 				placeholder="Search memorials by name…"
 				bind:value={search}
 			/>
 
 			{#if filtered.length === 0}
-				<p class="empty">No memorials match your search.</p>
+				<EmptyState icon="memorials" title="No memorials match your search" />
 			{:else}
-				<ul class="memorial-list">
+				<ul class="divide-y divide-slate-100 overflow-hidden rounded-md border border-slate-200">
 					{#each filtered as memorial (memorial.id)}
 						<li>
-							<button class="memorial-row" onclick={() => selectMemorial(memorial.id)}>
-								<span class="name">{memorial.lovedOneName}</span>
+							<a
+								class="flex items-center gap-3 px-4 py-3 text-sm transition-colors hover:bg-slate-50"
+								href={`/admin/services/recordings?memorialId=${memorial.id}`}
+							>
+								<span class="font-medium text-slate-800">{memorial.lovedOneName}</span>
 								{#if memorial.fullSlug}
-									<span class="slug">/{memorial.fullSlug}</span>
+									<span class="truncate text-xs text-slate-500">/{memorial.fullSlug}</span>
 								{/if}
-								<span class="chevron">›</span>
-							</button>
+								<span class="ml-auto text-slate-400"
+									><AdminIcon name="chevron-right" size={16} /></span
+								>
+							</a>
 						</li>
 					{/each}
 				</ul>
 			{/if}
-		</div>
+		</Card>
 	{/if}
-</AdminLayout>
-
-<style>
-	.toolbar {
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-		margin-bottom: 1rem;
-		flex-wrap: wrap;
-	}
-
-	.back-btn {
-		background: white;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.375rem;
-		padding: 0.45rem 0.8rem;
-		cursor: pointer;
-		font-weight: 600;
-	}
-
-	.selected-info {
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-		flex-wrap: wrap;
-	}
-
-	.view-link,
-	.manage-link {
-		color: #d5ba7f;
-		font-weight: 600;
-		text-decoration: none;
-	}
-
-	.view-link:hover,
-	.manage-link:hover {
-		text-decoration: underline;
-	}
-
-	.card {
-		background: white;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.5rem;
-		padding: 1.5rem;
-	}
-
-	.search {
-		width: 100%;
-		padding: 0.6rem 0.85rem;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.5rem;
-		font-size: 0.95rem;
-		margin-bottom: 1rem;
-	}
-
-	.search:focus {
-		outline: none;
-		border-color: #d5ba7f;
-		box-shadow: 0 0 0 1px #d5ba7f;
-	}
-
-	.memorial-list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 0.4rem;
-	}
-
-	.memorial-row {
-		width: 100%;
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-		padding: 0.7rem 0.85rem;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.5rem;
-		background: #f8fafc;
-		cursor: pointer;
-		text-align: left;
-		transition: border-color 0.15s ease, background 0.15s ease;
-	}
-
-	.memorial-row:hover {
-		background: #f1f5f9;
-		border-color: #d5ba7f;
-	}
-
-	.name {
-		font-weight: 600;
-		color: #1a202c;
-	}
-
-	.slug {
-		font-family: monospace;
-		font-size: 0.8rem;
-		color: #a0aec0;
-	}
-
-	.chevron {
-		margin-left: auto;
-		color: #a0aec0;
-		font-size: 1.2rem;
-	}
-
-	.empty {
-		color: #718096;
-		font-style: italic;
-	}
-</style>
+</AdminPage>

@@ -17,7 +17,18 @@
 		onMoveDown?: (blockId: string) => void;
 	}
 
-	let { blocks, streams, memorialId, findStream, onReorder, onEdit, onToggle, onDelete, onMoveUp, onMoveDown }: Props = $props();
+	let {
+		blocks,
+		streams,
+		memorialId,
+		findStream,
+		onReorder,
+		onEdit,
+		onToggle,
+		onDelete,
+		onMoveUp,
+		onMoveDown
+	}: Props = $props();
 
 	// Local copy for drag operations
 	let items = $state<MemorialBlock[]>([]);
@@ -36,18 +47,22 @@
 	function handleDndFinalize(e: CustomEvent<{ items: MemorialBlock[] }>) {
 		items = e.detail.items;
 		// Emit new order
-		onReorder(items.map(b => b.id));
+		onReorder(items.map((b) => b.id));
 	}
 </script>
 
 <div
-	class="block-list"
-	use:dndzone={{ items, flipDurationMs, dropTargetStyle: { outline: '2px dashed #d5ba7f' } }}
+	class="flex min-h-[100px] flex-col gap-3"
+	use:dndzone={{
+		items,
+		flipDurationMs,
+		dropTargetStyle: { outline: '2px dashed #0284c7', outlineOffset: '4px' }
+	}}
 	onconsider={handleDndConsider}
 	onfinalize={handleDndFinalize}
 >
 	{#each items as block, index (block.id)}
-		<div animate:flip={{ duration: flipDurationMs }} class="block-wrapper">
+		<div animate:flip={{ duration: flipDurationMs }} class="min-h-0">
 			<BlockItem
 				{block}
 				stream={block.type === 'livestream' ? findStream((block.config as any).streamId) : null}
@@ -63,16 +78,3 @@
 		</div>
 	{/each}
 </div>
-
-<style>
-	.block-list {
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-		min-height: 100px;
-	}
-
-	.block-wrapper {
-		min-height: 0;
-	}
-</style>

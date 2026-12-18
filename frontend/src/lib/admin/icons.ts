@@ -53,6 +53,42 @@ import {
 	Upload,
 	ChevronDown,
 	Menu,
+	ArrowLeft,
+	X,
+	Printer,
+	Link,
+	Save,
+	ArrowUp,
+	ArrowDown,
+	GripVertical,
+	Image,
+	Type,
+	Code,
+	Mic,
+	MicOff,
+	VideoOff,
+	Monitor,
+	Smartphone,
+	Power,
+	PanelLeft,
+	LogOut,
+	Info,
+	Clock,
+	Tag,
+	Send,
+	Star,
+	EyeOff,
+	MapPin,
+	Phone,
+	ChevronRight,
+	ChevronUp,
+	Play,
+	Music,
+	HardDrive,
+	AlignLeft,
+	AlignCenter,
+	AlignRight,
+	RotateCcw,
 	type IconProps
 } from '@lucide/svelte';
 import type { Component } from 'svelte';
@@ -104,7 +140,45 @@ export type IconKey =
 	| 'live'
 	| 'upload'
 	| 'chevron-down'
-	| 'menu';
+	| 'menu'
+	| 'back'
+	| 'close'
+	| 'print'
+	| 'link'
+	| 'save'
+	| 'arrow-up'
+	| 'arrow-down'
+	| 'grip'
+	| 'image'
+	| 'text'
+	| 'code'
+	| 'mic'
+	| 'mic-off'
+	| 'video'
+	| 'video-off'
+	| 'monitor'
+	| 'smartphone'
+	| 'power'
+	| 'panel-left'
+	| 'log-out'
+	| 'info'
+	| 'clock'
+	| 'tag'
+	| 'send'
+	| 'star'
+	| 'hidden'
+	| 'location'
+	| 'phone'
+	| 'email'
+	| 'chevron-right'
+	| 'chevron-up'
+	| 'play'
+	| 'music'
+	| 'usb'
+	| 'align-left'
+	| 'align-center'
+	| 'align-right'
+	| 'reset';
 
 export const ICONS: Record<IconKey, IconComponent> = {
 	dashboard: LayoutDashboard,
@@ -151,7 +225,45 @@ export const ICONS: Record<IconKey, IconComponent> = {
 	live: Radio,
 	upload: Upload,
 	'chevron-down': ChevronDown,
-	menu: Menu
+	menu: Menu,
+	back: ArrowLeft,
+	close: X,
+	print: Printer,
+	link: Link,
+	save: Save,
+	'arrow-up': ArrowUp,
+	'arrow-down': ArrowDown,
+	grip: GripVertical,
+	image: Image,
+	text: Type,
+	code: Code,
+	mic: Mic,
+	'mic-off': MicOff,
+	video: Video,
+	'video-off': VideoOff,
+	monitor: Monitor,
+	smartphone: Smartphone,
+	power: Power,
+	'panel-left': PanelLeft,
+	'log-out': LogOut,
+	info: Info,
+	clock: Clock,
+	tag: Tag,
+	send: Send,
+	star: Star,
+	hidden: EyeOff,
+	location: MapPin,
+	phone: Phone,
+	email: Mail,
+	'chevron-right': ChevronRight,
+	'chevron-up': ChevronUp,
+	play: Play,
+	music: Music,
+	usb: HardDrive,
+	'align-left': AlignLeft,
+	'align-center': AlignCenter,
+	'align-right': AlignRight,
+	reset: RotateCcw
 };
 
 export function resolveIcon(key: string | undefined): IconComponent {

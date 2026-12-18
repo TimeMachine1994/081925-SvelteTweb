@@ -4,16 +4,17 @@ AUDIT LOGS ADMIN PAGE
 View all administrative actions and system events
 -->
 <script lang="ts">
-	import AdminLayout from '$lib/components/admin/AdminLayout.svelte';
+	import AdminPage from '$lib/components/admin/AdminPage.svelte';
 	import DataGrid from '$lib/components/admin/DataGrid.svelte';
 	import FilterBuilder from '$lib/components/admin/FilterBuilder.svelte';
-	import { can } from '$lib/stores/adminUser';
+	import { Alert, Badge, Card, Modal } from '$lib/components/admin/ui';
 	import { applyFilters, type FilterRule } from '$lib/utils/filter-utils';
+	import { downloadCsv, todayStamp, toCsv } from '$lib/admin/csv';
 
 	let { data } = $props();
 
 	// State
-	let selectedLogs = $state<Set<string>>(new Set());
+	let selectedLog = $state<any | null>(null);
 	let showFilters = $state(false);
 	let activeFilters = $state<FilterRule[]>([]);
 
@@ -21,6 +22,14 @@ View all administrative actions and system events
 	let filteredLogs = $derived.by(() => {
 		return applyFilters(data.logs, activeFilters);
 	});
+
+	// Convert snake_case to Title Case
+	function formatAction(val: string) {
+		return (val || '')
+			.split('_')
+			.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+			.join(' ');
+	}
 
 	// Column configuration
 	const columns = [
@@ -42,13 +51,7 @@ View all administrative actions and system events
 			field: 'action',
 			width: 200,
 			sortable: true,
-			formatter: (val: string) => {
-				// Convert snake_case to Title Case
-				return val
-					.split('_')
-					.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-					.join(' ');
-			}
+			formatter: (val: string) => formatAction(val)
 		},
 		{
 			id: 'adminEmail',
@@ -64,11 +67,11 @@ View all administrative actions and system events
 			width: 120,
 			formatter: (val: string) => {
 				const resourceMap: Record<string, string> = {
-					memorial: '💝 Memorial',
-					stream: '📹 Stream',
-					user: '👤 User',
-					funeral_director: '🏥 Director',
-					system: '⚙️ System'
+					memorial: 'Memorial',
+					stream: 'Stream',
+					user: 'User',
+					funeral_director: 'Director',
+					system: 'System'
 				};
 				return resourceMap[val] || val;
 			}
@@ -86,9 +89,9 @@ View all administrative actions and system events
 			width: 100,
 			formatter: (val: string) => {
 				const statusMap: Record<string, string> = {
-					success: '✅ Success',
-					failed: '❌ Failed',
-					pending: '🕒 Pending'
+					success: 'Success',
+					failed: 'Failed',
+					pending: 'Pending'
 				};
 				return statusMap[val] || val;
 			}
@@ -106,30 +109,40 @@ View all administrative actions and system events
 		}
 	];
 
-	function handleRowClick(log: any) {
-		// Show modal with full log details
-		console.log('Log details:', log);
+	function exportLogs() {
+		const exportColumns = columns.map((c) =>
+			c.id === 'details' ? { ...c, formatter: (val: any) => (val ? JSON.stringify(val) : '') } : c
+		);
+		downloadCsv(`audit-logs-${todayStamp()}.csv`, toCsv(filteredLogs, exportColumns));
 	}
+
+	function handleRowClick(log: any) {
+		selectedLog = log;
+	}
+
+	const statusVariant = (s: string) =>
+		s === 'success' ? 'success' : s === 'failed' ? 'danger' : 'neutral';
 </script>
 
-<AdminLayout
+<AdminPage
 	title="Audit Logs"
 	subtitle="View all administrative actions and system events"
 	actions={[
 		{
-			label: 'Filters',
-			icon: '🔍',
+			label: showFilters ? 'Hide filters' : 'Filters',
+			icon: 'filter',
 			onclick: () => (showFilters = !showFilters)
 		},
 		{
 			label: 'Export Logs',
-			icon: '📥',
-			onclick: () => console.log('Export logs')
+			icon: 'download',
+			onclick: exportLogs,
+			disabled: filteredLogs.length === 0
 		}
 	]}
 >
 	{#if showFilters}
-		<div class="filters-panel">
+		<Card class="mb-6">
 			<FilterBuilder
 				fields={[
 					{ id: 'action', label: 'Action', type: 'string' },
@@ -162,60 +175,65 @@ View all administrative actions and system events
 					activeFilters = filters;
 				}}
 			/>
-		</div>
+		</Card>
 	{/if}
 
-	<div class="audit-log-info">
-		<div class="info-banner">
-			<span class="info-icon">ℹ️</span>
-			<p>
-				Audit logs are retained for 90 days. Logs older than 90 days are automatically archived.
-				All actions are recorded with full details for compliance and security purposes.
-			</p>
-		</div>
-	</div>
+	<Alert variant="info" class="mb-6">
+		Audit logs are retained for 90 days. Logs older than 90 days are automatically archived. All
+		actions are recorded with full details for compliance and security purposes.
+	</Alert>
 
 	<DataGrid
 		{columns}
 		data={filteredLogs}
 		selectable={false}
 		resourceType="audit_log"
+		onRowClick={handleRowClick}
 	/>
-	<!-- onRowClick disabled - will show modal with full details when implemented -->
-</AdminLayout>
+</AdminPage>
 
-<style>
-	.filters-panel {
-		background: white;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.5rem;
-		padding: 1.5rem;
-		margin-bottom: 1.5rem;
-	}
-
-	.audit-log-info {
-		margin-bottom: 1.5rem;
-	}
-
-	.info-banner {
-		background: #ebf8ff;
-		border: 1px solid #90cdf4;
-		border-radius: 0.5rem;
-		padding: 1rem 1.5rem;
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-	}
-
-	.info-icon {
-		font-size: 1.5rem;
-		flex-shrink: 0;
-	}
-
-	.info-banner p {
-		margin: 0;
-		font-size: 0.875rem;
-		color: #2c5282;
-		line-height: 1.5;
-	}
-</style>
+<Modal open={!!selectedLog} title="Audit log entry" size="lg" onClose={() => (selectedLog = null)}>
+	{#if selectedLog}
+		<dl class="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+			<div>
+				<dt class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Time</dt>
+				<dd class="text-slate-800">
+					{selectedLog.timestamp ? new Date(selectedLog.timestamp).toLocaleString() : '-'}
+				</dd>
+			</div>
+			<div>
+				<dt class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Action</dt>
+				<dd class="text-slate-800">{formatAction(selectedLog.action)}</dd>
+			</div>
+			<div>
+				<dt class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Admin</dt>
+				<dd class="break-all text-slate-800">
+					{selectedLog.adminEmail || selectedLog.adminId || '-'}
+				</dd>
+			</div>
+			<div>
+				<dt class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Status</dt>
+				<dd>
+					<Badge variant={statusVariant(selectedLog.status)}>{selectedLog.status || '-'}</Badge>
+				</dd>
+			</div>
+			<div>
+				<dt class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Resource</dt>
+				<dd class="text-slate-800">{selectedLog.resourceType || '-'}</dd>
+			</div>
+			<div>
+				<dt class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Resource ID</dt>
+				<dd class="font-mono text-xs break-all text-slate-800">{selectedLog.resourceId || '-'}</dd>
+			</div>
+		</dl>
+		<h4 class="mt-5 mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+			Full entry
+		</h4>
+		<pre
+			class="max-h-80 overflow-auto rounded-md bg-slate-900 p-4 text-xs leading-relaxed text-slate-100">{JSON.stringify(
+				selectedLog,
+				null,
+				2
+			)}</pre>
+	{/if}
+</Modal>

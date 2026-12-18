@@ -4,6 +4,7 @@ Controlled via `open` bindable prop. Emits onConfirm / onCancel.
 -->
 <script lang="ts">
 	import Button from './Button.svelte';
+	import Modal from './Modal.svelte';
 
 	let {
 		open = $bindable(false),
@@ -31,34 +32,12 @@ Controlled via `open` bindable prop. Emits onConfirm / onCancel.
 		onCancel?.();
 		open = false;
 	}
-
-	function onKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape') cancel();
-	}
 </script>
 
-<svelte:window onkeydown={open ? onKeydown : undefined} />
-
-{#if open}
-	<div class="fixed inset-0 z-[200] flex items-center justify-center p-4">
-		<button
-			type="button"
-			class="absolute inset-0 bg-slate-900/50"
-			aria-label="Close dialog"
-			onclick={cancel}
-		></button>
-		<div
-			class="relative z-10 w-full max-w-md rounded-lg bg-white p-6 shadow-xl"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="confirm-title"
-		>
-			<h3 id="confirm-title" class="text-lg font-semibold text-slate-900">{title}</h3>
-			<p class="mt-2 text-sm text-slate-600">{message}</p>
-			<div class="mt-6 flex justify-end gap-3">
-				<Button variant="secondary" onclick={cancel} disabled={loading}>{cancelLabel}</Button>
-				<Button {variant} onclick={onConfirm} {loading}>{confirmLabel}</Button>
-			</div>
-		</div>
-	</div>
-{/if}
+<Modal bind:open {title} size="sm" dismissible={!loading} onClose={() => onCancel?.()}>
+	<p class="text-sm text-slate-600">{message}</p>
+	{#snippet footer()}
+		<Button variant="secondary" onclick={cancel} disabled={loading}>{cancelLabel}</Button>
+		<Button {variant} onclick={onConfirm} {loading}>{confirmLabel}</Button>
+	{/snippet}
+</Modal>

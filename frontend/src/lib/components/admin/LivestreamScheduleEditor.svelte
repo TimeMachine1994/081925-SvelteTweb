@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
+	import { Badge, Button, Card, ConfirmDialog, SectionHeader, inputClass } from './ui';
+
 	// Minimal shape needed here (the page's `streams` data doesn't always carry
 	// every field required by the full `Stream` type, e.g. `createdBy`).
 	interface ScheduleStream {
@@ -19,7 +22,15 @@
 		Object.fromEntries(streams.map((s) => [s.id, toLocalInputValue(s.scheduledStartTime)]))
 	);
 
+	// Streams added after mount (e.g. after invalidateAll) get an input value too.
+	$effect(() => {
+		for (const s of streams) {
+			if (!(s.id in editedTimes)) editedTimes[s.id] = toLocalInputValue(s.scheduledStartTime);
+		}
+	});
+
 	let savingId = $state<string | null>(null);
+	let pendingClear = $state<ScheduleStream | null>(null);
 	let errorId = $state<string | null>(null);
 	let errorMessage = $state('');
 
@@ -35,17 +46,20 @@
 		return `${year}-${month}-${day}T${hours}:${minutes}`;
 	}
 
-	function statusLabel(status: string) {
+	function statusBadge(status: string): {
+		label: string;
+		variant: 'danger' | 'warning' | 'neutral' | 'info';
+	} {
 		switch (status) {
 			case 'live':
-				return '🔴 Live';
+				return { label: 'Live', variant: 'danger' };
 			case 'scheduled':
-				return '📅 Scheduled';
+				return { label: 'Scheduled', variant: 'warning' };
 			case 'completed':
 			case 'ended':
-				return '✅ Ended';
+				return { label: 'Ended', variant: 'neutral' };
 			default:
-				return '⚪ Ready';
+				return { label: 'Ready', variant: 'info' };
 		}
 	}
 
@@ -71,9 +85,9 @@
 				throw new Error(data.message || data.error || 'Failed to save start time');
 			}
 
-			// Full reload so every consumer of `streams` on this page (StreamCard,
-			// the block editor, etc.) picks up the change consistently.
-			window.location.reload();
+			// Re-run every load so each consumer of `streams` on this page
+			// (StreamCard, the block editor, etc.) picks up the change.
+			await invalidateAll();
 		} catch (err) {
 			errorId = stream.id;
 			errorMessage = err instanceof Error ? err.message : 'Failed to save start time';
@@ -83,8 +97,7 @@
 	}
 
 	async function clearTime(stream: ScheduleStream) {
-		if (!confirm(`Clear the scheduled start time for "${stream.title}"?`)) return;
-
+		pendingClear = null;
 		savingId = stream.id;
 		errorId = null;
 		try {
@@ -99,7 +112,8 @@
 				throw new Error(data.message || data.error || 'Failed to clear start time');
 			}
 
-			window.location.reload();
+			editedTimes[stream.id] = '';
+			await invalidateAll();
 		} catch (err) {
 			errorId = stream.id;
 			errorMessage = err instanceof Error ? err.message : 'Failed to clear start time';
@@ -109,101 +123,64 @@
 	}
 </script>
 
-<div class="card">
-	<div class="section-header">
-		<h2>🎬 Livestream Start Time</h2>
-		<p class="section-subtitle">
-			Controls the countdown shown to visitors and when the page auto-switches to the live video player.
+{#if streams.length > 0}
+	<Card class="mb-6">
+		<SectionHeader title="Livestream Start Time" icon="clock" />
+		<p class="-mt-2 mb-4 text-sm text-slate-500">
+			Controls the countdown shown to visitors and when the page auto-switches to the live video
+			player.
 		</p>
-	</div>
 
-	{#if streams.length === 0}
-		<p class="empty-message">
-			No livestreams yet. Add one from
-			<a href="#memorial-content">Memorial Content</a> below to set a start time.
-		</p>
-	{:else}
-		<div class="rows">
+		<div class="flex flex-col gap-3">
 			{#each streams as stream (stream.id)}
-				<div class="row">
-					<div class="row-info">
-						<span class="row-title">{stream.title}</span>
-						<span class="row-status">{statusLabel(stream.status)}</span>
+				{@const badge = statusBadge(stream.status)}
+				<div class="rounded-md border border-slate-200 p-4">
+					<div class="mb-3 flex flex-wrap items-center gap-2">
+						<span class="font-semibold text-slate-800">{stream.title}</span>
+						<Badge variant={badge.variant}>{badge.label}</Badge>
 					</div>
-					<div class="row-controls">
+					<div class="flex flex-wrap items-center gap-2">
 						<input
 							type="datetime-local"
+							aria-label="Start time for {stream.title}"
+							class="{inputClass} sm:w-auto"
 							bind:value={editedTimes[stream.id]}
 							disabled={savingId === stream.id}
 						/>
-						<button
-							class="save-btn"
+						<Button
+							variant="primary"
+							icon="save"
+							loading={savingId === stream.id}
 							onclick={() => saveTime(stream)}
-							disabled={savingId === stream.id}
+							class="min-h-11 sm:min-h-0"
 						>
-							{savingId === stream.id ? 'Saving...' : 'Save'}
-						</button>
+							Save
+						</Button>
 						{#if stream.scheduledStartTime}
-							<button
-								class="clear-btn"
-								onclick={() => clearTime(stream)}
+							<Button
+								variant="secondary"
 								disabled={savingId === stream.id}
+								onclick={() => (pendingClear = stream)}
+								class="min-h-11 sm:min-h-0"
 							>
 								Clear
-							</button>
+							</Button>
 						{/if}
 					</div>
 					{#if errorId === stream.id}
-						<p class="row-error">{errorMessage}</p>
+						<p class="mt-2 text-sm text-red-600">{errorMessage}</p>
 					{/if}
 				</div>
 			{/each}
 		</div>
-	{/if}
-</div>
+	</Card>
+{/if}
 
-<style>
-	.card { background: white; border: 1px solid #e2e8f0; border-radius: 0.5rem; padding: 1.5rem; margin-bottom: 1.5rem; }
-	h2 { font-size: 1.25rem; margin: 0 0 0.25rem 0; }
-	.section-header { margin-bottom: 1rem; }
-	.section-subtitle { margin: 0; font-size: 0.875rem; color: #718096; }
-	.empty-message { color: #718096; font-style: italic; padding: 0.5rem 0; }
-	.empty-message a { color: #3182ce; }
-
-	.rows { display: flex; flex-direction: column; gap: 1rem; }
-	.row { border: 1px solid #e2e8f0; border-radius: 0.375rem; padding: 0.875rem 1rem; }
-	.row-info { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.625rem; }
-	.row-title { font-weight: 600; color: #2d3748; }
-	.row-status { font-size: 0.8125rem; color: #718096; }
-	.row-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-	.row-controls input[type='datetime-local'] {
-		padding: 0.5rem;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.375rem;
-		font-size: 0.875rem;
-	}
-	.save-btn {
-		padding: 0.5rem 1rem;
-		border: 1px solid #3182ce;
-		border-radius: 0.375rem;
-		background: #3182ce;
-		color: white;
-		font-weight: 600;
-		font-size: 0.875rem;
-		cursor: pointer;
-	}
-	.save-btn:hover { background: #2c5282; }
-	.save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-	.clear-btn {
-		padding: 0.5rem 1rem;
-		border: 1px solid #fc8181;
-		border-radius: 0.375rem;
-		background: white;
-		color: #c53030;
-		font-size: 0.875rem;
-		cursor: pointer;
-	}
-	.clear-btn:hover { background: #fff5f5; }
-	.clear-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-	.row-error { margin: 0.5rem 0 0 0; font-size: 0.8125rem; color: #c53030; }
-</style>
+<ConfirmDialog
+	open={!!pendingClear}
+	title="Clear start time"
+	message={`Clear the scheduled start time for "${pendingClear?.title ?? ''}"?`}
+	confirmLabel="Clear"
+	onConfirm={() => pendingClear && clearTime(pendingClear)}
+	onCancel={() => (pendingClear = null)}
+/>

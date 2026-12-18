@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { MemorialBlock, EmbedConfig } from '$lib/types/memorial-blocks';
+	import type { IconKey } from '$lib/admin/icons';
+	import { AdminIcon } from '../../ui';
 
 	interface Props {
 		block: MemorialBlock;
@@ -7,16 +9,16 @@
 
 	let { block }: Props = $props();
 
-	const config = block.config as EmbedConfig;
+	const config = $derived(block.config as EmbedConfig);
 
-	function getEmbedTypeBadge(type: string) {
+	function getEmbedTypeBadge(type: string): { label: string; icon: IconKey; class: string } {
 		switch (type) {
 			case 'video':
-				return { label: '🎬 Video', class: 'video' };
+				return { label: 'Video', icon: 'video', class: 'bg-violet-100 text-violet-800' };
 			case 'chat':
-				return { label: '💬 Chat', class: 'chat' };
+				return { label: 'Chat', icon: 'chat', class: 'bg-green-100 text-green-800' };
 			default:
-				return { label: '🔗 Other', class: 'other' };
+				return { label: 'Other', icon: 'link', class: 'bg-slate-100 text-slate-700' };
 		}
 	}
 
@@ -26,63 +28,18 @@
 	}
 </script>
 
-<div class="embed-preview">
-	<div class="embed-info">
-		<span class="type-badge {getEmbedTypeBadge(config.embedType).class}">
+<div class="flex flex-col gap-1.5">
+	<div>
+		<span
+			class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium {getEmbedTypeBadge(
+				config.embedType
+			).class}"
+		>
+			<AdminIcon name={getEmbedTypeBadge(config.embedType).icon} size={12} />
 			{getEmbedTypeBadge(config.embedType).label}
 		</span>
 	</div>
-	<div class="embed-code">
-		<code>{truncateCode(config.embedCode)}</code>
-	</div>
+	<code class="block truncate rounded bg-slate-100 px-2 py-1 font-mono text-xs text-slate-600"
+		>{truncateCode(config.embedCode)}</code
+	>
 </div>
-
-<style>
-	.embed-preview {
-		display: flex;
-		flex-direction: column;
-		gap: 0.375rem;
-	}
-
-	.embed-info {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.type-badge {
-		font-size: 0.75rem;
-		font-weight: 600;
-		padding: 0.125rem 0.5rem;
-		border-radius: 0.25rem;
-	}
-
-	.type-badge.video {
-		background: #e9d8fd;
-		color: #553c9a;
-	}
-
-	.type-badge.chat {
-		background: #b2f5ea;
-		color: #234e52;
-	}
-
-	.type-badge.other {
-		background: #e2e8f0;
-		color: #4a5568;
-	}
-
-	.embed-code {
-		font-size: 0.75rem;
-		background: #f7fafc;
-		padding: 0.25rem 0.5rem;
-		border-radius: 0.25rem;
-		overflow: hidden;
-	}
-
-	.embed-code code {
-		font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
-		color: #718096;
-		word-break: break-all;
-	}
-</style>

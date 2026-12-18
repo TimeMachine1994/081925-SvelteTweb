@@ -1,15 +1,16 @@
 <script lang="ts">
-	import AdminLayout from '$lib/components/admin/AdminLayout.svelte';
-	import ShareMemorialCard from '$lib/components/admin/ShareMemorialCard.svelte';
-	import { Card, Badge, Button, SectionNav } from '$lib/components/admin/ui';
-	import { goto } from '$app/navigation';
+	import AdminPage from '$lib/components/admin/AdminPage.svelte';
+	import { Badge, Button, CopyButton, SectionNav } from '$lib/components/admin/ui';
+	import { memorialPublicUrl } from '$lib/utils/memorial-url';
 	import { page } from '$app/stores';
 	import type { Snippet } from 'svelte';
+	import type { LayoutData } from './$types';
 
-	let { data, children }: { data: any; children: Snippet } = $props();
-	const { memorial } = data;
+	let { data, children }: { data: LayoutData; children: Snippet } = $props();
+	const memorial = $derived(data.memorial);
 
-	const basePath = `/admin/services/memorials/${memorial.id}`;
+	const basePath = $derived(`/admin/services/memorials/${memorial.id}`);
+	const publicUrl = $derived(memorialPublicUrl(memorial.fullSlug));
 
 	const sections = $derived([
 		{ id: 'overview', label: 'Overview', href: basePath, icon: 'overview' },
@@ -26,58 +27,56 @@
 		{ id: 'settings', label: 'Settings', href: `${basePath}/settings`, icon: 'settings-gear' }
 	]);
 
-	const sectionLabel = $derived(
-		sections.find((s) => $page.url.pathname === s.href)?.label ?? 'Overview'
+	const currentSection = $derived(
+		sections.find((s) => s.id !== 'overview' && $page.url.pathname.replace(/\/$/, '') === s.href)
 	);
 
 	const breadcrumbs = $derived([
 		{ label: 'Admin', href: '/admin' },
-		{ label: 'Services', href: '#services' },
+		{ label: 'Services' },
 		{ label: 'Memorials', href: '/admin/services/memorials' },
 		{ label: memorial.lovedOneName, href: basePath },
-		{ label: sectionLabel, href: $page.url.pathname }
+		...(currentSection ? [{ label: currentSection.label, href: currentSection.href }] : [])
 	]);
 </script>
 
-<AdminLayout
-	title={memorial.lovedOneName}
-	subtitle="Manage all aspects of this memorial"
-	{breadcrumbs}
->
-	<div class="mb-4 flex items-center justify-between">
-		<Button variant="ghost" size="sm" onclick={() => goto('/admin/services/memorials')}>
-			← Back to Memorials
-		</Button>
-	</div>
+<AdminPage title={memorial.lovedOneName} {breadcrumbs}>
+	{#snippet meta()}
+		<Badge variant={memorial.isComplete ? 'success' : 'warning'}>
+			{memorial.isComplete ? 'Complete' : 'Incomplete'}
+		</Badge>
+		<Badge variant={memorial.isPaid ? 'success' : 'danger'}>
+			{memorial.isPaid ? 'Paid' : `Unpaid ($${memorial.totalPrice})`}
+		</Badge>
+		<Badge variant={memorial.isPublic ? 'info' : 'neutral'}>
+			{memorial.isPublic ? 'Public' : 'Private'}
+		</Badge>
+		<span class="text-xs text-slate-500">
+			Created {memorial.createdAt ? new Date(memorial.createdAt).toLocaleDateString() : 'N/A'}
+		</span>
+	{/snippet}
 
-	<Card class="mb-6">
-		<div class="flex flex-wrap items-start justify-between gap-3">
-			<div>
-				<h1 class="text-2xl font-bold text-slate-900">💝 {memorial.lovedOneName}</h1>
-				<p class="mt-1 text-sm text-slate-500">
-					Created {memorial.createdAt ? new Date(memorial.createdAt).toLocaleDateString() : 'N/A'}
-				</p>
-			</div>
-			<div class="flex flex-wrap gap-2">
-				<Badge variant={memorial.isComplete ? 'success' : 'warning'}>
-					{memorial.isComplete ? 'Complete' : 'Incomplete'}
-				</Badge>
-				<Badge variant={memorial.isPaid ? 'success' : 'danger'}>
-					{memorial.isPaid ? 'Paid' : `Unpaid ($${memorial.totalPrice})`}
-				</Badge>
-				<Badge variant={memorial.isPublic ? 'info' : 'neutral'}>
-					{memorial.isPublic ? 'Public' : 'Private'}
-				</Badge>
-			</div>
+	{#snippet headerActions()}
+		{#if publicUrl}
+			<Button
+				href={publicUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				icon="external"
+				class="min-h-11 sm:min-h-0"
+			>
+				View public page
+			</Button>
+			<CopyButton value={publicUrl} label="Copy link" toastMessage="Memorial link copied" />
+		{/if}
+	{/snippet}
+
+	{#key memorial.id}
+		<SectionNav {sections} />
+
+		<!-- Bottom padding on mobile clears the fixed bottom tab bar rendered by SectionNav. -->
+		<div class="pb-20 md:pb-0">
+			{@render children()}
 		</div>
-	</Card>
-
-	<ShareMemorialCard fullSlug={memorial.fullSlug} lovedOneName={memorial.lovedOneName} />
-
-	<SectionNav {sections} />
-
-	<!-- Bottom padding on mobile clears the fixed bottom tab bar rendered by SectionNav. -->
-	<div class="pb-20 md:pb-0">
-		{@render children()}
-	</div>
-</AdminLayout>
+	{/key}
+</AdminPage>

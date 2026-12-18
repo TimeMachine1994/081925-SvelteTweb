@@ -4,6 +4,7 @@
 	import type { GalleryImage } from '$lib/types/memorial-blocks';
 	import { uploadGalleryImageToFirebaseStorage } from '$lib/utils/clientFirebaseStorage';
 	import { addGalleryItem, removeGalleryItem, moveGalleryItem } from '$lib/utils/block-utils';
+	import { AdminIcon, Field, inputClass } from '../../ui';
 
 	interface Props {
 		memorialId: string;
@@ -56,10 +57,8 @@
 		try {
 			for (let i = 0; i < files.length; i++) {
 				uploadProgress = { current: i + 1, total: files.length };
-				const { downloadURL, storagePath, width, height } = await uploadGalleryImageToFirebaseStorage(
-					files[i],
-					memorialId
-				);
+				const { downloadURL, storagePath, width, height } =
+					await uploadGalleryImageToFirebaseStorage(files[i], memorialId);
 				current = addGalleryItem(current, {
 					id: crypto.randomUUID(),
 					url: downloadURL,
@@ -105,91 +104,101 @@
 	}
 </script>
 
-<div class="gallery-editor">
-	<div class="form-group">
-		<label for="gallery-title">Gallery Title (optional)</label>
+<div class="flex flex-col gap-4">
+	<Field label="Gallery Title (optional)" id="gallery-title">
 		<input
 			id="gallery-title"
 			type="text"
+			class={inputClass}
 			value={title}
 			oninput={(e) => onTitleChange((e.target as HTMLInputElement).value)}
 			placeholder="e.g., Photos Through the Years"
 		/>
-	</div>
+	</Field>
 
-	<div class="form-group">
-		<label for="gallery-images">Add Images</label>
+	<Field
+		label="Add Images"
+		id="gallery-images"
+		error={uploadError}
+		hint={isUploading && uploadProgress
+			? `Uploading ${uploadProgress.current} of ${uploadProgress.total}…`
+			: undefined}
+	>
 		<input
 			id="gallery-images"
 			type="file"
 			accept="image/*"
 			multiple
+			class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-sky-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-sky-700 hover:file:bg-sky-100"
 			onchange={handleFiles}
 			disabled={isUploading}
 		/>
-		{#if isUploading && uploadProgress}
-			<p class="help-text">Uploading {uploadProgress.current} of {uploadProgress.total}…</p>
-		{/if}
-		{#if uploadError}
-			<p class="error-text">{uploadError}</p>
-		{/if}
-	</div>
+	</Field>
 
 	{#if dndItems.length > 0}
-		<p class="help-text drag-hint">Drag to reorder, or use the arrow buttons.</p>
+		<p class="text-xs text-slate-500">Drag to reorder, or use the arrow buttons.</p>
 		<div
-			class="thumb-grid"
+			class="grid grid-cols-2 gap-3 sm:grid-cols-3"
 			use:dndzone={{
 				items: dndItems,
 				flipDurationMs,
 				dragDisabled: dragDisabled || isUploading,
-				dropTargetStyle: { outline: '2px dashed #d5ba7f' }
+				dropTargetStyle: { outline: '2px dashed #0284c7', outlineOffset: '4px' }
 			}}
 			onconsider={handleDndConsider}
 			onfinalize={handleDndFinalize}
 		>
 			{#each dndItems as image, index (image.id)}
-				<div class="thumb-item" animate:flip={{ duration: flipDurationMs }}>
-					<div class="thumb-image-wrap">
+				<div
+					class="flex flex-col gap-1.5 rounded-md border border-slate-200 bg-white p-2"
+					animate:flip={{ duration: flipDurationMs }}
+				>
+					<div class="aspect-square overflow-hidden rounded bg-slate-100">
 						<img
+							class="h-full w-full object-cover"
 							src={image.url}
 							alt={image.caption || 'Gallery image'}
 							onload={(e) => handleThumbLoad(image, e)}
 						/>
 					</div>
-					<div class="thumb-actions">
+					<div class="flex items-center justify-between gap-1">
+						<div class="flex gap-1">
+							<button
+								type="button"
+								class="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+								onclick={() => handleMove(image.id, 'up')}
+								disabled={index === 0}
+								title="Move earlier"
+								aria-label="Move image earlier"
+							>
+								<AdminIcon name="back" size={13} />
+							</button>
+							<button
+								type="button"
+								class="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+								onclick={() => handleMove(image.id, 'down')}
+								disabled={index === dndItems.length - 1}
+								title="Move later"
+								aria-label="Move image later"
+							>
+								<AdminIcon name="chevron-right" size={13} />
+							</button>
+						</div>
 						<button
 							type="button"
-							onclick={() => handleMove(image.id, 'up')}
-							disabled={index === 0}
-							title="Move earlier"
-							aria-label="Move image earlier"
-						>
-							←
-						</button>
-						<button
-							type="button"
-							onclick={() => handleMove(image.id, 'down')}
-							disabled={index === dndItems.length - 1}
-							title="Move later"
-							aria-label="Move image later"
-						>
-							→
-						</button>
-						<button
-							type="button"
-							class="remove-btn"
+							class="rounded border border-slate-200 p-1 text-slate-500 hover:bg-red-50 hover:text-red-600"
 							onclick={() => handleRemove(image.id)}
 							title="Remove image"
 							aria-label="Remove image"
 						>
-							✕
+							<AdminIcon name="close" size={13} />
 						</button>
 					</div>
 					{#if captionOpenFor === image.id}
 						<input
 							type="text"
-							class="caption-input"
+							class="{inputClass} py-1 text-xs"
+							aria-label="Caption"
 							value={image.caption || ''}
 							oninput={(e) => handleCaptionInput(image.id, (e.target as HTMLInputElement).value)}
 							onfocus={() => (dragDisabled = true)}
@@ -200,159 +209,19 @@
 							placeholder="Caption (optional)"
 						/>
 					{:else}
-						<button type="button" class="caption-toggle" onclick={() => (captionOpenFor = image.id)}>
+						<button
+							type="button"
+							class="truncate text-left text-xs text-sky-700 hover:underline"
+							onclick={() => (captionOpenFor = image.id)}
+						>
 							{image.caption ? `"${image.caption}"` : '+ Add caption'}
 						</button>
 					{/if}
 				</div>
 			{/each}
 		</div>
-		<p class="count-text">{dndItems.length} photo{dndItems.length === 1 ? '' : 's'} added</p>
+		<p class="text-xs text-slate-500">
+			{dndItems.length} photo{dndItems.length === 1 ? '' : 's'} added
+		</p>
 	{/if}
 </div>
-
-<style>
-	.gallery-editor {
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-	}
-
-	.form-group {
-		margin-bottom: 0;
-	}
-
-	.form-group label {
-		display: block;
-		margin-bottom: 0.5rem;
-		font-weight: 600;
-		color: #4a5568;
-		font-size: 0.875rem;
-	}
-
-	.form-group input[type='text'] {
-		width: 100%;
-		padding: 0.625rem;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.375rem;
-		font-size: 0.875rem;
-	}
-
-	.form-group input[type='file'] {
-		width: 100%;
-		font-size: 0.875rem;
-	}
-
-	.help-text {
-		margin: 0.5rem 0 0 0;
-		font-size: 0.75rem;
-		color: #718096;
-		font-style: italic;
-	}
-
-	.drag-hint {
-		margin: 0;
-	}
-
-	.error-text {
-		margin: 0.5rem 0 0 0;
-		font-size: 0.75rem;
-		color: #c53030;
-	}
-
-	.thumb-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-		gap: 0.75rem;
-	}
-
-	.thumb-item {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-		cursor: grab;
-	}
-
-	.thumb-item:active {
-		cursor: grabbing;
-	}
-
-	.thumb-image-wrap {
-		position: relative;
-		aspect-ratio: 1;
-		border-radius: 0.375rem;
-		overflow: hidden;
-		background: #f7fafc;
-		border: 1px solid #e2e8f0;
-	}
-
-	.thumb-image-wrap img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
-
-	.thumb-actions {
-		display: flex;
-		gap: 0.25rem;
-	}
-
-	.thumb-actions button {
-		flex: 1;
-		padding: 0.25rem;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.25rem;
-		background: white;
-		cursor: pointer;
-		font-size: 0.75rem;
-		color: #4a5568;
-	}
-
-	.thumb-actions button:hover:not(:disabled) {
-		background: #f7fafc;
-	}
-
-	.thumb-actions button:disabled {
-		opacity: 0.3;
-		cursor: not-allowed;
-	}
-
-	.thumb-actions .remove-btn:hover {
-		background: #fed7d7;
-		color: #c53030;
-		border-color: #fed7d7;
-	}
-
-	.caption-toggle {
-		background: none;
-		border: none;
-		padding: 0;
-		font-size: 0.6875rem;
-		color: #a0aec0;
-		cursor: pointer;
-		text-align: left;
-		font-style: italic;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.caption-toggle:hover {
-		color: #718096;
-	}
-
-	.caption-input {
-		width: 100%;
-		padding: 0.25rem;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.25rem;
-		font-size: 0.75rem;
-		cursor: text;
-	}
-
-	.count-text {
-		margin: 0;
-		font-size: 0.75rem;
-		color: #718096;
-	}
-</style>

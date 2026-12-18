@@ -5,6 +5,7 @@ Boolean logic filter UI for advanced data filtering
 Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 -->
 <script lang="ts">
+	import { AdminIcon, Button, inputClass, selectClass } from './ui';
 	interface Field {
 		id: string;
 		label: string;
@@ -111,44 +112,42 @@ Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 	}
 </script>
 
-<div class="filter-builder">
-	<div class="filter-header">
-		<h3>Advanced Filters</h3>
-		<div class="header-actions">
+<div>
+	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+		<h3 class="text-sm font-semibold text-slate-900">Advanced Filters</h3>
+		<div class="flex gap-2">
 			{#if rules.length > 0}
-				<button class="clear-btn" onclick={clearAll}>Clear All</button>
+				<Button size="sm" variant="ghost" onclick={clearAll}>Clear All</Button>
 			{/if}
-			<button class="add-btn" onclick={addRule}>+ Add Filter</button>
+			<Button size="sm" icon="add" onclick={addRule}>Add Filter</Button>
 		</div>
 	</div>
 
 	{#if rules.length > 0}
-		<div class="filter-rules">
-			{#each rules as rule, index}
+		<div class="flex flex-col gap-2">
+			{#each rules as rule, index (index)}
 				{@const field = fields.find((f) => f.id === rule.field)}
 				{@const fieldOperators = operators[rule.type] || operators.string}
 
-				<div class="filter-rule">
+				<div class="flex flex-col gap-2 sm:flex-row sm:items-center">
 					<!-- Field selector -->
 					<select
-						class="field-select"
+						class="{selectClass} sm:w-48"
 						value={rule.field}
-						onchange={(e) =>
-							updateRule(index, { field: (e.target as HTMLSelectElement).value })}
+						onchange={(e) => updateRule(index, { field: (e.target as HTMLSelectElement).value })}
 					>
-						{#each fields as f}
+						{#each fields as f (f.id)}
 							<option value={f.id}>{f.label}</option>
 						{/each}
 					</select>
 
 					<!-- Operator selector -->
 					<select
-						class="operator-select"
+						class="{selectClass} sm:w-44"
 						value={rule.operator}
-						onchange={(e) =>
-							updateRule(index, { operator: (e.target as HTMLSelectElement).value })}
+						onchange={(e) => updateRule(index, { operator: (e.target as HTMLSelectElement).value })}
 					>
-						{#each fieldOperators as op}
+						{#each fieldOperators as op (op.value)}
 							<option value={op.value}>{op.label}</option>
 						{/each}
 					</select>
@@ -157,7 +156,7 @@ Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 					{#if !['isNull', 'isNotNull'].includes(rule.operator)}
 						{#if rule.type === 'boolean'}
 							<select
-								class="value-input"
+								class="{selectClass} sm:flex-1"
 								value={rule.value}
 								onchange={(e) =>
 									updateRule(index, {
@@ -170,26 +169,26 @@ Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 						{:else if rule.type === 'date'}
 							<input
 								type="date"
-								class="value-input"
+								class="{inputClass} sm:flex-1"
 								value={rule.value}
 								oninput={(e) => updateRule(index, { value: (e.target as HTMLInputElement).value })}
 							/>
 						{:else if rule.type === 'enum' && field?.options}
 							<select
-								class="value-input"
+								class="{selectClass} sm:flex-1"
 								value={rule.value}
 								onchange={(e) =>
 									updateRule(index, { value: (e.target as HTMLSelectElement).value })}
 							>
 								<option value="">Select...</option>
-								{#each field.options as option}
+								{#each field.options as option (option.value)}
 									<option value={option.value}>{option.label}</option>
 								{/each}
 							</select>
 						{:else}
 							<input
 								type={rule.type === 'number' ? 'number' : 'text'}
-								class="value-input"
+								class="{inputClass} sm:flex-1"
 								value={rule.value}
 								oninput={(e) => updateRule(index, { value: (e.target as HTMLInputElement).value })}
 								placeholder="Enter value..."
@@ -198,166 +197,22 @@ Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 					{/if}
 
 					<!-- Remove button -->
-					<button class="remove-btn" onclick={() => removeRule(index)}>✕</button>
+					<button
+						type="button"
+						class="self-end rounded-md p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 sm:self-auto"
+						aria-label="Remove filter"
+						onclick={() => removeRule(index)}
+					>
+						<AdminIcon name="close" size={16} />
+					</button>
 				</div>
 			{/each}
 		</div>
 
-		<div class="active-filters-info">
-			<span class="info-text">{rules.length} filter{rules.length !== 1 ? 's' : ''} active</span>
-		</div>
+		<p class="mt-3 text-xs text-slate-500">
+			{rules.length} filter{rules.length !== 1 ? 's' : ''} active
+		</p>
 	{:else}
-		<div class="empty-state">
-			<p>No filters applied. Click "Add Filter" to start filtering.</p>
-		</div>
+		<p class="text-sm text-slate-500">No filters applied. Click "Add Filter" to start filtering.</p>
 	{/if}
 </div>
-
-<style>
-	.filter-builder {
-		background: #f7fafc;
-		border-radius: 0.5rem;
-		padding: 1.5rem;
-	}
-
-	.filter-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: 1rem;
-	}
-
-	.filter-header h3 {
-		font-size: 1rem;
-		font-weight: 600;
-		color: #2d3748;
-		margin: 0;
-	}
-
-	.header-actions {
-		display: flex;
-		gap: 0.75rem;
-	}
-
-	.add-btn,
-	.clear-btn {
-		padding: 0.5rem 1rem;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.375rem;
-		background: white;
-		color: #4a5568;
-		font-size: 0.8125rem;
-		font-weight: 500;
-		cursor: pointer;
-		transition: all 0.2s;
-	}
-
-	.add-btn:hover,
-	.clear-btn:hover {
-		background: #edf2f7;
-		border-color: #a0aec0;
-	}
-
-	.filter-rules {
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-	}
-
-	.filter-rule {
-		display: flex;
-		gap: 0.75rem;
-		align-items: center;
-		background: white;
-		padding: 1rem;
-		border-radius: 0.375rem;
-		border: 1px solid #e2e8f0;
-	}
-
-	.field-select,
-	.operator-select,
-	.value-input {
-		padding: 0.5rem;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.375rem;
-		font-size: 0.875rem;
-		color: #2d3748;
-		background: white;
-	}
-
-	.field-select {
-		flex: 0 0 180px;
-	}
-
-	.operator-select {
-		flex: 0 0 140px;
-	}
-
-	.value-input {
-		flex: 1;
-		min-width: 150px;
-	}
-
-	.remove-btn {
-		flex: 0 0 auto;
-		width: 2rem;
-		height: 2rem;
-		border: none;
-		border-radius: 0.25rem;
-		background: #feb2b2;
-		color: #742a2a;
-		font-size: 1rem;
-		cursor: pointer;
-		transition: all 0.2s;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.remove-btn:hover {
-		background: #fc8181;
-	}
-
-	.active-filters-info {
-		margin-top: 1rem;
-		padding: 0.75rem 1rem;
-		background: #bee3f8;
-		border-radius: 0.375rem;
-	}
-
-	.info-text {
-		font-size: 0.8125rem;
-		color: #2c5282;
-		font-weight: 500;
-	}
-
-	.empty-state {
-		padding: 2rem;
-		text-align: center;
-		color: #a0aec0;
-	}
-
-	.empty-state p {
-		margin: 0;
-		font-size: 0.875rem;
-	}
-
-	/* Mobile responsive */
-	@media (max-width: 768px) {
-		.filter-rule {
-			flex-direction: column;
-			align-items: stretch;
-		}
-
-		.field-select,
-		.operator-select,
-		.value-input {
-			flex: 1;
-			width: 100%;
-		}
-
-		.remove-btn {
-			width: 100%;
-		}
-	}
-</style>

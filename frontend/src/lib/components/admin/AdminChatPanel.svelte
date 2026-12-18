@@ -10,8 +10,9 @@
 		Lock,
 		Unlock,
 		Flag
-	} from 'lucide-svelte';
+	} from '@lucide/svelte';
 	import type { MemorialChatMessage } from '$lib/types/chat';
+	import { ConfirmDialog } from './ui';
 
 	interface Props {
 		memorialId: string;
@@ -69,9 +70,10 @@
 		}
 	}
 
-	async function deleteMessage(messageId: string) {
-		if (!confirm('Are you sure you want to delete this message?')) return;
+	let pendingDeleteId = $state<string | null>(null);
 
+	async function deleteMessage(messageId: string) {
+		pendingDeleteId = null;
 		deletingId = messageId;
 
 		try {
@@ -170,18 +172,18 @@
 	}
 </script>
 
-<div class="overflow-hidden rounded-lg border border-gray-200 bg-white">
+<div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
 	<!-- Header -->
-	<div class="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-4 py-3">
+	<div class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
 		<div class="flex items-center gap-2">
-			<MessageCircle class="h-5 w-5 text-blue-600" />
-			<h3 class="font-semibold text-gray-900">Chat Moderation</h3>
-			<span class="text-xs text-gray-500">({messages.length} messages)</span>
+			<MessageCircle class="h-5 w-5 text-sky-600" />
+			<h3 class="font-semibold text-slate-900">Chat Moderation</h3>
+			<span class="text-xs text-slate-500">({messages.length} messages)</span>
 		</div>
 		<div class="flex items-center gap-2">
 			<button
 				onclick={loadMessages}
-				class="rounded p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
+				class="rounded p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
 				title="Refresh messages"
 			>
 				<RefreshCw class="h-4 w-4" />
@@ -191,9 +193,7 @@
 				onclick={toggleChatLock}
 				disabled={isTogglingLock}
 				class="flex items-center gap-1 rounded px-3 py-1 text-sm font-medium transition-colors
-					{isLocked
-					? 'bg-red-100 text-red-700 hover:bg-red-200'
-					: 'bg-blue-100 text-blue-700 hover:bg-blue-200'}
+					{isLocked ? 'bg-red-100 text-red-700 hover:bg-red-200' : 'bg-sky-100 text-sky-700 hover:bg-sky-200'}
 					disabled:cursor-not-allowed disabled:opacity-50"
 				title={isLocked ? 'Unlock chat to allow new messages' : 'Lock chat to prevent new messages'}
 			>
@@ -214,7 +214,7 @@
 				onclick={toggleChatEnabled}
 				disabled={isTogglingEnabled}
 				class="flex items-center gap-1 rounded px-3 py-1 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50
-					{enabled ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}"
+					{enabled ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600'}"
 			>
 				{#if enabled}
 					<ToggleRight class="h-4 w-4" />
@@ -228,7 +228,7 @@
 	</div>
 
 	<!-- Admin send message -->
-	<div class="border-b border-gray-200 bg-purple-50 p-3">
+	<div class="border-b border-slate-200 bg-purple-50 p-3">
 		<div class="mb-2 flex items-center gap-2">
 			<Shield class="h-4 w-4 text-purple-600" />
 			<span class="text-sm font-medium text-purple-700">Send as Admin</span>
@@ -238,14 +238,14 @@
 				type="text"
 				bind:value={adminMessage}
 				placeholder="Type an admin message..."
-				class="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500"
+				class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500"
 				maxlength="500"
 				onkeydown={(e) => e.key === 'Enter' && sendAdminMessage()}
 			/>
 			<button
 				onclick={sendAdminMessage}
 				disabled={!adminMessage.trim() || isSending}
-				class="rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+				class="rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:bg-slate-300"
 			>
 				{isSending ? 'Sending...' : 'Send'}
 			</button>
@@ -256,7 +256,7 @@
 	<div class="max-h-96 overflow-y-auto">
 		{#if isLoading}
 			<div class="flex items-center justify-center py-8">
-				<div class="h-6 w-6 animate-spin rounded-full border-b-2 border-blue-600"></div>
+				<div class="h-6 w-6 animate-spin rounded-full border-b-2 border-sky-600"></div>
 			</div>
 		{:else if error}
 			<div class="p-4 text-center text-red-600">
@@ -264,19 +264,19 @@
 				<button onclick={loadMessages} class="ml-2 underline">Retry</button>
 			</div>
 		{:else if messages.length === 0}
-			<div class="p-8 text-center text-gray-500">No chat messages yet</div>
+			<div class="p-8 text-center text-slate-500">No chat messages yet</div>
 		{:else}
-			<div class="divide-y divide-gray-100">
+			<div class="divide-y divide-slate-100">
 				{#each messages as message (message.id)}
 					<div
-						class="p-3 hover:bg-gray-50 {message.isDeleted
+						class="p-3 hover:bg-slate-50 {message.isDeleted
 							? 'bg-red-50 opacity-50'
 							: ''} {message.flagged ? 'bg-yellow-50' : ''}"
 					>
 						<div class="flex items-start justify-between gap-2">
 							<div class="min-w-0 flex-1">
 								<div class="mb-1 flex items-center gap-2">
-									<span class="text-sm font-medium text-gray-900">{message.userName}</span>
+									<span class="text-sm font-medium text-slate-900">{message.userName}</span>
 									{#if message.userRole === 'admin'}
 										<span
 											class="inline-flex items-center gap-1 rounded bg-purple-100 px-1.5 py-0.5 text-xs font-medium text-purple-700"
@@ -286,7 +286,7 @@
 										</span>
 									{/if}
 									{#if message.authorType === 'guest'}
-										<span class="text-xs text-gray-400">(Guest)</span>
+										<span class="text-xs text-slate-400">(Guest)</span>
 									{/if}
 									{#if message.flagged}
 										<span
@@ -301,19 +301,19 @@
 									{/if}
 								</div>
 								<p
-									class="text-sm break-words text-gray-700 {message.isDeleted
+									class="text-sm break-words text-slate-700 {message.isDeleted
 										? 'line-through'
 										: ''}"
 								>
 									{message.message}
 								</p>
-								<p class="mt-1 text-xs text-gray-400">{formatTime(message.createdAt)}</p>
+								<p class="mt-1 text-xs text-slate-400">{formatTime(message.createdAt)}</p>
 							</div>
 							{#if !message.isDeleted}
 								<button
-									onclick={() => deleteMessage(message.id)}
+									onclick={() => (pendingDeleteId = message.id)}
 									disabled={deletingId === message.id}
-									class="rounded p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+									class="rounded p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
 									title="Delete message"
 								>
 									{#if deletingId === message.id}
@@ -332,3 +332,12 @@
 		{/if}
 	</div>
 </div>
+
+<ConfirmDialog
+	open={!!pendingDeleteId}
+	title="Delete message"
+	message="Are you sure you want to delete this message?"
+	confirmLabel="Delete"
+	onConfirm={() => pendingDeleteId && deleteMessage(pendingDeleteId)}
+	onCancel={() => (pendingDeleteId = null)}
+/>

@@ -1,5 +1,11 @@
 <script lang="ts">
-	import type { MemorialBlock, BlockType, EmbedConfig, TextConfig, LivestreamConfig } from '$lib/types/memorial-blocks';
+	import type {
+		MemorialBlock,
+		BlockType,
+		EmbedConfig,
+		TextConfig,
+		LivestreamConfig
+	} from '$lib/types/memorial-blocks';
 	import { sortBlocksByOrder } from '$lib/utils/block-utils';
 	import BlockList from './BlockList.svelte';
 	import BlockToolbar from './BlockToolbar.svelte';
@@ -9,6 +15,7 @@
 	import EditTextModal from './modals/EditTextModal.svelte';
 	import EditImageGalleryModal from './modals/EditImageGalleryModal.svelte';
 	import EditVideoGalleryModal from './modals/EditVideoGalleryModal.svelte';
+	import { AdminIcon, ConfirmDialog, EmptyState, Spinner } from '../ui';
 
 	interface Props {
 		memorialId: string;
@@ -28,7 +35,7 @@
 
 	// Find stream data for a livestream block
 	function findStream(streamId: string) {
-		return streams.find(s => s.id === streamId);
+		return streams.find((s) => s.id === streamId);
 	}
 
 	// Handle reorder from drag-and-drop
@@ -50,7 +57,7 @@
 			const data = await response.json();
 			blocks = sortBlocksByOrder(data.blocks);
 			saveStatus = 'saved';
-			setTimeout(() => saveStatus = 'idle', 2000);
+			setTimeout(() => (saveStatus = 'idle'), 2000);
 		} catch (err) {
 			console.error('Error reordering blocks:', err);
 			saveStatus = 'error';
@@ -78,7 +85,7 @@
 			const data = await response.json();
 			blocks = sortBlocksByOrder(data.blocks);
 			saveStatus = 'saved';
-			setTimeout(() => saveStatus = 'idle', 2000);
+			setTimeout(() => (saveStatus = 'idle'), 2000);
 		} catch (err) {
 			console.error('Error toggling block:', err);
 			saveStatus = 'error';
@@ -87,11 +94,17 @@
 		}
 	}
 
-	// Handle delete
-	async function handleDelete(blockId: string) {
-		if (!confirm('Are you sure you want to delete this block?')) {
-			return;
-		}
+	// Handle delete (confirmed via dialog first)
+	let pendingDeleteId = $state<string | null>(null);
+
+	function handleDelete(blockId: string) {
+		pendingDeleteId = blockId;
+	}
+
+	async function confirmDelete() {
+		const blockId = pendingDeleteId;
+		pendingDeleteId = null;
+		if (!blockId) return;
 
 		isSaving = true;
 		saveStatus = 'saving';
@@ -108,7 +121,7 @@
 			const data = await response.json();
 			blocks = sortBlocksByOrder(data.blocks);
 			saveStatus = 'saved';
-			setTimeout(() => saveStatus = 'idle', 2000);
+			setTimeout(() => (saveStatus = 'idle'), 2000);
 			onSave?.();
 		} catch (err) {
 			console.error('Error deleting block:', err);
@@ -154,14 +167,14 @@
 
 			const data = await response.json();
 			blocks = sortBlocksByOrder(data.blocks);
-			
+
 			// If a new stream was created, we need to refresh streams
 			if (type === 'livestream' && data.stream) {
 				streams = [...streams, data.stream];
 			}
 
 			saveStatus = 'saved';
-			setTimeout(() => saveStatus = 'idle', 2000);
+			setTimeout(() => (saveStatus = 'idle'), 2000);
 			onSave?.();
 		} catch (err) {
 			console.error('Error creating block:', err);
@@ -191,7 +204,7 @@
 			const data = await response.json();
 			blocks = sortBlocksByOrder(data.blocks);
 			saveStatus = 'saved';
-			setTimeout(() => saveStatus = 'idle', 2000);
+			setTimeout(() => (saveStatus = 'idle'), 2000);
 		} catch (err) {
 			console.error('Error updating block:', err);
 			saveStatus = 'error';
@@ -202,42 +215,49 @@
 
 	// Handle move up
 	function handleMoveUp(blockId: string) {
-		const idx = blocks.findIndex(b => b.id === blockId);
+		const idx = blocks.findIndex((b) => b.id === blockId);
 		if (idx <= 0) return;
-		const newOrder = blocks.map(b => b.id);
+		const newOrder = blocks.map((b) => b.id);
 		[newOrder[idx - 1], newOrder[idx]] = [newOrder[idx], newOrder[idx - 1]];
 		handleReorder(newOrder);
 	}
 
 	// Handle move down
 	function handleMoveDown(blockId: string) {
-		const idx = blocks.findIndex(b => b.id === blockId);
+		const idx = blocks.findIndex((b) => b.id === blockId);
 		if (idx < 0 || idx >= blocks.length - 1) return;
-		const newOrder = blocks.map(b => b.id);
+		const newOrder = blocks.map((b) => b.id);
 		[newOrder[idx], newOrder[idx + 1]] = [newOrder[idx + 1], newOrder[idx]];
 		handleReorder(newOrder);
 	}
 </script>
 
-<div class="block-editor">
-	<div class="editor-header">
-		<BlockToolbar onAdd={() => showAddModal = true} />
-		<div class="save-status" class:saving={saveStatus === 'saving'} class:saved={saveStatus === 'saved'} class:error={saveStatus === 'error'}>
+<div>
+	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+		<BlockToolbar onAdd={() => (showAddModal = true)} />
+		<div class="text-sm" role="status" aria-live="polite">
 			{#if saveStatus === 'saving'}
-				⏳ Saving...
+				<span class="inline-flex items-center gap-1.5 text-slate-500"
+					><Spinner size={14} /> Saving...</span
+				>
 			{:else if saveStatus === 'saved'}
-				✅ Saved
+				<span class="inline-flex items-center gap-1.5 text-green-700"
+					><AdminIcon name="complete" size={16} /> Saved</span
+				>
 			{:else if saveStatus === 'error'}
-				❌ Error saving
+				<span class="inline-flex items-center gap-1.5 text-red-700"
+					><AdminIcon name="incomplete" size={16} /> Error saving</span
+				>
 			{/if}
 		</div>
 	</div>
 
 	{#if blocks.length === 0}
-		<div class="empty-state">
-			<p>📦 No content blocks yet.</p>
-			<p>Click "+ Add Block" to add livestreams, embeds, text, or media galleries.</p>
-		</div>
+		<EmptyState
+			icon="content-blocks"
+			title="No content blocks yet"
+			description="Click &quot;Add Block&quot; to add livestreams, embeds, text, or media galleries."
+		/>
 	{:else}
 		<BlockList
 			{blocks}
@@ -254,12 +274,21 @@
 	{/if}
 </div>
 
+<ConfirmDialog
+	open={!!pendingDeleteId}
+	title="Delete block"
+	message="Are you sure you want to delete this block? This removes it from the public memorial page."
+	confirmLabel="Delete"
+	onConfirm={confirmDelete}
+	onCancel={() => (pendingDeleteId = null)}
+/>
+
 <!-- Add Block Modal -->
 {#if showAddModal}
 	<AddBlockModal
 		{memorialId}
 		{streams}
-		onClose={() => showAddModal = false}
+		onClose={() => (showAddModal = false)}
 		onAdd={handleAddBlock}
 	/>
 {/if}
@@ -270,26 +299,26 @@
 		<EditLivestreamModal
 			block={editingBlock}
 			stream={findStream((editingBlock.config as any).streamId)}
-			onClose={() => editingBlock = null}
+			onClose={() => (editingBlock = null)}
 			onSave={(updates) => handleSaveEdit(editingBlock!.id, updates)}
 		/>
 	{:else if editingBlock.type === 'embed'}
 		<EditEmbedModal
 			block={editingBlock}
-			onClose={() => editingBlock = null}
+			onClose={() => (editingBlock = null)}
 			onSave={(updates) => handleSaveEdit(editingBlock!.id, updates)}
 		/>
 	{:else if editingBlock.type === 'text'}
 		<EditTextModal
 			block={editingBlock}
-			onClose={() => editingBlock = null}
+			onClose={() => (editingBlock = null)}
 			onSave={(updates) => handleSaveEdit(editingBlock!.id, updates)}
 		/>
 	{:else if editingBlock.type === 'image-gallery'}
 		<EditImageGalleryModal
 			block={editingBlock}
 			{memorialId}
-			onClose={() => editingBlock = null}
+			onClose={() => (editingBlock = null)}
 			onSave={(updates) => handleSaveEdit(editingBlock!.id, updates)}
 		/>
 	{:else if editingBlock.type === 'video-gallery'}
@@ -297,57 +326,8 @@
 			block={editingBlock}
 			{memorialId}
 			{streams}
-			onClose={() => editingBlock = null}
+			onClose={() => (editingBlock = null)}
 			onSave={(updates) => handleSaveEdit(editingBlock!.id, updates)}
 		/>
 	{/if}
 {/if}
-
-<style>
-	.block-editor {
-		background: #f7fafc;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.5rem;
-		padding: 1rem;
-	}
-
-	.editor-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		margin-bottom: 1rem;
-	}
-
-	.save-status {
-		font-size: 0.875rem;
-		padding: 0.25rem 0.5rem;
-		border-radius: 0.25rem;
-		transition: opacity 0.3s;
-		opacity: 0;
-	}
-
-	.save-status.saving {
-		opacity: 1;
-		color: #4a5568;
-	}
-
-	.save-status.saved {
-		opacity: 1;
-		color: #22543d;
-	}
-
-	.save-status.error {
-		opacity: 1;
-		color: #c53030;
-	}
-
-	.empty-state {
-		text-align: center;
-		padding: 3rem 1rem;
-		color: #718096;
-	}
-
-	.empty-state p {
-		margin: 0.5rem 0;
-	}
-</style>

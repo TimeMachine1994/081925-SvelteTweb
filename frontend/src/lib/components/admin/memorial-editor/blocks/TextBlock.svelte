@@ -7,16 +7,16 @@
 
 	let { block }: Props = $props();
 
-	const config = block.config as TextConfig;
+	const config = $derived(block.config as TextConfig);
 
 	function getStyleBadge(style: string) {
 		switch (style) {
 			case 'heading':
-				return { label: 'H', class: 'heading' };
+				return { label: 'H', class: 'bg-sky-100 text-sky-800' };
 			case 'note':
-				return { label: '📌', class: 'note' };
+				return { label: 'N', class: 'bg-amber-100 text-amber-800' };
 			default:
-				return { label: '¶', class: 'paragraph' };
+				return { label: '¶', class: 'bg-slate-100 text-slate-700' };
 		}
 	}
 
@@ -30,105 +30,39 @@
 	);
 </script>
 
-<div class="text-preview">
-	<div class="text-info">
-		<span class="style-badge {getStyleBadge(config.style).class}">
+<div class="flex flex-col gap-1.5">
+	<div class="flex flex-wrap items-center gap-2">
+		<span
+			class="inline-flex h-5 min-w-5 items-center justify-center rounded px-1 text-xs font-bold {getStyleBadge(
+				config.style
+			).class}"
+		>
 			{getStyleBadge(config.style).label}
 		</span>
-		<span class="style-label">{config.style}</span>
+		<span class="text-xs text-slate-500 capitalize">{config.style}</span>
 		{#if hasCustomStyling}
-			<span class="custom-indicators">
+			<span class="inline-flex items-center gap-1.5">
 				{#if config.fontColor}
-					<span class="color-swatch" style="background: {config.fontColor};" title="Color: {config.fontColor}"></span>
+					<span
+						class="inline-block h-3.5 w-3.5 rounded-full border border-slate-300"
+						style="background: {config.fontColor};"
+						title="Color: {config.fontColor}"
+					></span>
 				{/if}
 				{#if config.fontSize}
-					<span class="size-tag" title="Font size: {config.fontSize}">{config.fontSize}</span>
+					<span
+						class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600"
+						title="Font size: {config.fontSize}">{config.fontSize}</span
+					>
 				{/if}
 			</span>
 		{/if}
 	</div>
-	<div class="text-content" class:heading={config.style === 'heading'}>
+	<div
+		class="line-clamp-3 whitespace-pre-wrap {config.style === 'heading'
+			? 'text-base font-semibold text-slate-900'
+			: 'text-sm text-slate-600'}"
+	>
 		{truncateContent(config.content)}
 	</div>
 </div>
-
-<style>
-	.text-preview {
-		display: flex;
-		flex-direction: column;
-		gap: 0.375rem;
-	}
-
-	.text-info {
-		display: flex;
-		align-items: center;
-		gap: 0.375rem;
-	}
-
-	.style-badge {
-		width: 20px;
-		height: 20px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		font-size: 0.75rem;
-		font-weight: 700;
-		border-radius: 0.25rem;
-	}
-
-	.style-badge.heading {
-		background: #faf089;
-		color: #744210;
-	}
-
-	.style-badge.note {
-		background: #fed7e2;
-		color: #97266d;
-	}
-
-	.style-badge.paragraph {
-		background: #e2e8f0;
-		color: #4a5568;
-	}
-
-	.style-label {
-		font-size: 0.6875rem;
-		text-transform: capitalize;
-		color: #a0aec0;
-	}
-
-	.custom-indicators {
-		display: flex;
-		align-items: center;
-		gap: 0.25rem;
-		margin-left: 0.25rem;
-	}
-
-	.color-swatch {
-		display: inline-block;
-		width: 12px;
-		height: 12px;
-		border-radius: 50%;
-		border: 1px solid #cbd5e0;
-	}
-
-	.size-tag {
-		font-size: 0.625rem;
-		color: #718096;
-		background: #edf2f7;
-		padding: 0 0.25rem;
-		border-radius: 0.125rem;
-		font-family: monospace;
-	}
-
-	.text-content {
-		font-size: 0.8125rem;
-		color: #4a5568;
-		line-height: 1.4;
-	}
-
-	.text-content.heading {
-		font-weight: 600;
-		color: #2d3748;
-	}
-</style>

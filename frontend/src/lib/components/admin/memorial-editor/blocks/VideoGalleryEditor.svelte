@@ -12,6 +12,7 @@
 	} from '$lib/utils/video-thumbnails';
 	import { captureVideoFrame, VideoFrameCaptureError } from '$lib/utils/video-frame-capture';
 	import { uploadGalleryImageToFirebaseStorage } from '$lib/utils/clientFirebaseStorage';
+	import { AdminIcon, Badge, Button, Field, inputClass, textareaClass } from '../../ui';
 
 	interface Recording {
 		assetId?: string;
@@ -39,7 +40,14 @@
 		onVideosChange: (videos: GalleryVideoItem[]) => void;
 	}
 
-	let { memorialId, title = '', videos, streams = [], onTitleChange, onVideosChange }: Props = $props();
+	let {
+		memorialId,
+		title = '',
+		videos,
+		streams = [],
+		onTitleChange,
+		onVideosChange
+	}: Props = $props();
 
 	const sortedVideos = $derived([...videos].sort((a, b) => a.order - b.order));
 
@@ -231,7 +239,11 @@
 	}
 
 	function handleUseAutoThumbnail(video: GalleryVideoItem) {
-		patchVideo(video.id, { thumbnailUrl: undefined, thumbnailKind: undefined, thumbnailStoragePath: undefined });
+		patchVideo(video.id, {
+			thumbnailUrl: undefined,
+			thumbnailKind: undefined,
+			thumbnailStoragePath: undefined
+		});
 		deriveThumbnail({ ...video, thumbnailUrl: undefined, thumbnailKind: undefined });
 	}
 
@@ -260,8 +272,14 @@
 			.filter((entry) => entry.recordings.length > 0)
 	);
 
-	function handleAddFromRecording(stream: Stream, recording: Recording, sessionIndex: number, sessionCount: number) {
-		const label = sessionCount > 1 ? `${stream.title || 'Recording'} (Part ${sessionIndex + 1})` : stream.title;
+	function handleAddFromRecording(
+		stream: Stream,
+		recording: Recording,
+		sessionIndex: number,
+		sessionCount: number
+	) {
+		const label =
+			sessionCount > 1 ? `${stream.title || 'Recording'} (Part ${sessionIndex + 1})` : stream.title;
 		onVideosChange(
 			addGalleryItem(videos, {
 				id: crypto.randomUUID(),
@@ -276,27 +294,27 @@
 	}
 </script>
 
-<div class="gallery-editor">
-	<div class="form-group">
-		<label for="video-gallery-title">Gallery Title (optional)</label>
+<div class="flex flex-col gap-4">
+	<Field label="Gallery Title (optional)" id="video-gallery-title">
 		<input
 			id="video-gallery-title"
 			type="text"
+			class={inputClass}
 			value={title}
 			oninput={(e) => onTitleChange((e.target as HTMLInputElement).value)}
 			placeholder="e.g., Tribute Videos"
 		/>
-	</div>
+	</Field>
 
 	{#if dndItems.length > 0}
-		<p class="help-text drag-hint">Drag to reorder, or use the arrow buttons.</p>
+		<p class="text-xs text-slate-500">Drag to reorder, or use the arrow buttons.</p>
 		<div
-			class="video-rows"
+			class="flex flex-col gap-3"
 			use:dndzone={{
 				items: dndItems,
 				flipDurationMs,
 				dragDisabled,
-				dropTargetStyle: { outline: '2px dashed #d5ba7f' }
+				dropTargetStyle: { outline: '2px dashed #0284c7', outlineOffset: '4px' }
 			}}
 			onconsider={handleDndConsider}
 			onfinalize={handleDndFinalize}
@@ -304,50 +322,62 @@
 			{#each dndItems as video, index (video.id)}
 				{@const kind = sourceKindOf(video)}
 				{@const status = rowStatus[video.id]}
-				<div class="video-row" animate:flip={{ duration: flipDurationMs }}>
-					<div class="video-row-header">
-						<span class="video-row-label">Video {index + 1}</span>
-						<div class="video-row-actions">
+				<div
+					class="flex flex-col gap-2 rounded-md border border-slate-200 bg-white p-3"
+					animate:flip={{ duration: flipDurationMs }}
+				>
+					<div class="flex items-center justify-between gap-2">
+						<span class="text-xs font-semibold tracking-wide text-slate-500 uppercase"
+							>Video {index + 1}</span
+						>
+						<div class="flex gap-1">
 							<button
 								type="button"
+								class="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
 								onclick={() => handleMove(video.id, 'up')}
 								disabled={index === 0}
 								title="Move up"
 								aria-label="Move video up"
 							>
-								▲
+								<AdminIcon name="arrow-up" size={13} />
 							</button>
 							<button
 								type="button"
+								class="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
 								onclick={() => handleMove(video.id, 'down')}
 								disabled={index === dndItems.length - 1}
 								title="Move down"
 								aria-label="Move video down"
 							>
-								▼
+								<AdminIcon name="arrow-down" size={13} />
 							</button>
 							<button
 								type="button"
-								class="remove-btn"
+								class="rounded border border-slate-200 p-1 text-slate-500 hover:bg-red-50 hover:text-red-600"
 								onclick={() => handleRemove(video.id)}
 								title="Remove video"
 								aria-label="Remove video"
 							>
-								✕
+								<AdminIcon name="close" size={13} />
 							</button>
 						</div>
 					</div>
 
 					<input
 						type="text"
+						class={inputClass}
+						aria-label="Video {index + 1} title"
 						value={video.title || ''}
-						oninput={(e) => handleFieldChange(video.id, 'title', (e.target as HTMLInputElement).value)}
+						oninput={(e) =>
+							handleFieldChange(video.id, 'title', (e.target as HTMLInputElement).value)}
 						onfocus={() => (dragDisabled = true)}
 						onblur={() => (dragDisabled = false)}
 						placeholder="Video title (optional)"
 					/>
 
 					<textarea
+						class="{textareaClass} font-mono text-xs"
+						aria-label="Video {index + 1} embed code or URL"
 						value={video.embedCode}
 						oninput={(e) =>
 							handleFieldChange(video.id, 'embedCode', (e.target as HTMLTextAreaElement).value)}
@@ -360,44 +390,60 @@
 						rows="3"
 					></textarea>
 
-					<div class="thumb-section">
-						<div class="thumb-preview">
+					<div class="flex flex-col gap-3 sm:flex-row">
+						<div class="aspect-video w-full shrink-0 overflow-hidden rounded bg-slate-100 sm:w-40">
 							{#if video.thumbnailUrl}
-								<img src={video.thumbnailUrl} alt="Thumbnail preview" />
+								<img
+									class="h-full w-full object-cover"
+									src={video.thumbnailUrl}
+									alt="Thumbnail preview"
+								/>
 							{:else}
-								<div class="thumb-placeholder">No thumbnail yet</div>
+								<div class="flex h-full items-center justify-center text-xs text-slate-400">
+									No thumbnail yet
+								</div>
 							{/if}
 						</div>
 
-						<div class="thumb-controls">
-							<span class="source-badge">{sourceLabel(kind)}</span>
+						<div class="flex min-w-0 flex-1 flex-col gap-2">
+							<div><Badge>{sourceLabel(kind)}</Badge></div>
 
 							{#if supportsFrameTime(kind)}
-								<label class="time-input-label">
+								<label class="inline-flex items-center gap-2 text-xs text-slate-600">
 									Frame (sec)
 									<input
 										type="number"
 										min="0"
 										step="0.5"
-										class="time-input"
+										class="{inputClass} w-20 py-1 text-xs"
 										value={video.thumbnailTime ?? 1}
 										onfocus={() => (dragDisabled = true)}
 										onblur={() => (dragDisabled = false)}
-										oninput={(e) => handleThumbnailTime(video.id, (e.target as HTMLInputElement).value)}
+										oninput={(e) =>
+											handleThumbnailTime(video.id, (e.target as HTMLInputElement).value)}
 									/>
 								</label>
 							{/if}
 
-							<div class="thumb-buttons">
-								<button
-									type="button"
+							<div class="flex flex-wrap gap-2">
+								<Button
+									size="sm"
+									icon="refresh"
 									onclick={() => deriveThumbnail(video)}
-									disabled={status?.loading || kind === 'unknown'}
+									loading={status?.loading}
+									disabled={kind === 'unknown'}
 								>
-									{status?.loading ? 'Generating…' : video.thumbnailUrl ? 'Regenerate' : 'Generate thumbnail'}
-								</button>
+									{status?.loading
+										? 'Generating…'
+										: video.thumbnailUrl
+											? 'Regenerate'
+											: 'Generate thumbnail'}
+								</Button>
 
-								<label class="upload-btn">
+								<label
+									class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+								>
+									<AdminIcon name="upload" size={14} />
 									Upload…
 									<input
 										type="file"
@@ -408,14 +454,14 @@
 								</label>
 
 								{#if video.thumbnailKind === 'custom'}
-									<button type="button" onclick={() => handleUseAutoThumbnail(video)}>
+									<Button size="sm" variant="ghost" onclick={() => handleUseAutoThumbnail(video)}>
 										Use auto thumbnail
-									</button>
+									</Button>
 								{/if}
 							</div>
 
 							{#if status?.error}
-								<p class="error-text">{status.error}</p>
+								<p class="text-xs text-red-600">{status.error}</p>
 							{/if}
 						</div>
 					</div>
@@ -424,29 +470,40 @@
 		</div>
 	{/if}
 
-	<div class="add-row-actions">
-		<button type="button" class="add-video-btn" onclick={handleAddVideo}> + Add Another Video </button>
+	<div class="flex flex-wrap gap-2">
+		<Button size="sm" icon="add" onclick={handleAddVideo}>Add Another Video</Button>
 
 		{#if pickableStreams.length > 0}
-			<button type="button" class="add-video-btn" onclick={() => (showRecordingPicker = !showRecordingPicker)}>
-				+ Add from this memorial's recordings
-			</button>
+			<Button
+				size="sm"
+				icon="recordings"
+				onclick={() => (showRecordingPicker = !showRecordingPicker)}
+			>
+				Add from this memorial's recordings
+			</Button>
 		{/if}
 	</div>
 
 	{#if showRecordingPicker}
-		<div class="recording-picker">
+		<div class="flex flex-col gap-3 rounded-md border border-slate-200 bg-slate-50 p-3">
 			{#each pickableStreams as { stream, recordings } (stream.id)}
-				<div class="recording-picker-stream">
-					<div class="recording-picker-stream-title">{stream.title || 'Untitled stream'}</div>
-					<div class="recording-picker-list">
+				<div>
+					<div class="mb-2 text-sm font-medium text-slate-800">
+						{stream.title || 'Untitled stream'}
+					</div>
+					<div class="flex flex-wrap gap-2">
 						{#each recordings as recording, i (recording.vodPlaybackId)}
 							<button
 								type="button"
-								class="recording-picker-item"
+								class="flex w-36 flex-col gap-1 rounded-md border border-slate-200 bg-white p-1.5 text-left text-xs text-slate-700 hover:border-sky-300 hover:bg-sky-50"
 								onclick={() => handleAddFromRecording(stream, recording, i, recordings.length)}
 							>
-								<img src={muxThumbnailUrl(recording.vodPlaybackId, 1)} alt="" loading="lazy" />
+								<img
+									class="aspect-video w-full rounded object-cover"
+									src={muxThumbnailUrl(recording.vodPlaybackId, 1)}
+									alt=""
+									loading="lazy"
+								/>
 								<span>{recordings.length > 1 ? `Session ${i + 1}` : 'Recording'}</span>
 							</button>
 						{/each}
@@ -457,306 +514,8 @@
 	{/if}
 
 	{#if sortedVideos.length > 0}
-		<p class="count-text">{sortedVideos.length} video{sortedVideos.length === 1 ? '' : 's'} added</p>
+		<p class="text-xs text-slate-500">
+			{sortedVideos.length} video{sortedVideos.length === 1 ? '' : 's'} added
+		</p>
 	{/if}
 </div>
-
-<style>
-	.gallery-editor {
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-	}
-
-	.form-group label {
-		display: block;
-		margin-bottom: 0.5rem;
-		font-weight: 600;
-		color: #4a5568;
-		font-size: 0.875rem;
-	}
-
-	.form-group input[type='text'] {
-		width: 100%;
-		padding: 0.625rem;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.375rem;
-		font-size: 0.875rem;
-	}
-
-	.help-text {
-		margin: 0;
-		font-size: 0.75rem;
-		color: #718096;
-		font-style: italic;
-	}
-
-	.video-rows {
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-	}
-
-	.video-row {
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-		padding: 0.75rem;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.375rem;
-		background: #f7fafc;
-		cursor: grab;
-	}
-
-	.video-row:active {
-		cursor: grabbing;
-	}
-
-	.video-row-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-
-	.video-row-label {
-		font-size: 0.75rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: #718096;
-	}
-
-	.video-row-actions {
-		display: flex;
-		gap: 0.25rem;
-	}
-
-	.video-row-actions button {
-		padding: 0.25rem 0.5rem;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.25rem;
-		background: white;
-		cursor: pointer;
-		font-size: 0.75rem;
-		color: #4a5568;
-	}
-
-	.video-row-actions button:hover:not(:disabled) {
-		background: #edf2f7;
-	}
-
-	.video-row-actions button:disabled {
-		opacity: 0.3;
-		cursor: not-allowed;
-	}
-
-	.video-row-actions .remove-btn:hover {
-		background: #fed7d7;
-		color: #c53030;
-		border-color: #fed7d7;
-	}
-
-	.video-row input[type='text'],
-	.video-row textarea {
-		width: 100%;
-		padding: 0.5rem;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.375rem;
-		font-size: 0.8125rem;
-		font-family: inherit;
-		cursor: text;
-	}
-
-	.video-row textarea {
-		resize: vertical;
-		font-family: monospace;
-	}
-
-	.thumb-section {
-		display: flex;
-		gap: 0.75rem;
-		padding-top: 0.5rem;
-		border-top: 1px dashed #e2e8f0;
-	}
-
-	.thumb-preview {
-		flex-shrink: 0;
-		width: 112px;
-		height: 63px;
-		border-radius: 0.25rem;
-		overflow: hidden;
-		background: #edf2f7;
-		border: 1px solid #e2e8f0;
-	}
-
-	.thumb-preview img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
-
-	.thumb-placeholder {
-		width: 100%;
-		height: 100%;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		font-size: 0.625rem;
-		color: #a0aec0;
-		text-align: center;
-		padding: 0.25rem;
-	}
-
-	.thumb-controls {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		gap: 0.375rem;
-		min-width: 0;
-	}
-
-	.source-badge {
-		align-self: flex-start;
-		font-size: 0.6875rem;
-		font-weight: 600;
-		color: #4a5568;
-		background: #edf2f7;
-		padding: 0.125rem 0.5rem;
-		border-radius: 0.25rem;
-	}
-
-	.time-input-label {
-		display: flex;
-		align-items: center;
-		gap: 0.375rem;
-		font-size: 0.75rem;
-		color: #718096;
-	}
-
-	.time-input {
-		width: 70px;
-		padding: 0.25rem 0.375rem;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.25rem;
-		font-size: 0.75rem;
-	}
-
-	.thumb-buttons {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.375rem;
-	}
-
-	.thumb-buttons button,
-	.upload-btn {
-		padding: 0.3125rem 0.625rem;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.25rem;
-		background: white;
-		cursor: pointer;
-		font-size: 0.75rem;
-		color: #4a5568;
-	}
-
-	.thumb-buttons button:hover:not(:disabled) {
-		background: #edf2f7;
-	}
-
-	.thumb-buttons button:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
-	.upload-btn {
-		display: inline-flex;
-		align-items: center;
-	}
-
-	.upload-btn:hover {
-		background: #edf2f7;
-	}
-
-	.error-text {
-		margin: 0;
-		font-size: 0.75rem;
-		color: #c53030;
-	}
-
-	.add-row-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-	}
-
-	.add-video-btn {
-		padding: 0.5rem 0.875rem;
-		border: 1px dashed #cbd5e0;
-		border-radius: 0.375rem;
-		background: white;
-		color: #3182ce;
-		font-weight: 600;
-		font-size: 0.8125rem;
-		cursor: pointer;
-	}
-
-	.add-video-btn:hover {
-		background: #ebf8ff;
-		border-color: #3182ce;
-	}
-
-	.recording-picker {
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-		padding: 0.75rem;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.375rem;
-		background: #f7fafc;
-	}
-
-	.recording-picker-stream-title {
-		font-size: 0.8125rem;
-		font-weight: 600;
-		color: #4a5568;
-		margin-bottom: 0.375rem;
-	}
-
-	.recording-picker-list {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-	}
-
-	.recording-picker-item {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0.25rem;
-		width: 100px;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.375rem;
-		background: white;
-		padding: 0.375rem;
-		cursor: pointer;
-		font-size: 0.6875rem;
-		color: #4a5568;
-	}
-
-	.recording-picker-item:hover {
-		border-color: #3182ce;
-		background: #ebf8ff;
-	}
-
-	.recording-picker-item img {
-		width: 100%;
-		aspect-ratio: 16 / 9;
-		object-fit: cover;
-		border-radius: 0.25rem;
-	}
-
-	.count-text {
-		margin: 0;
-		font-size: 0.75rem;
-		color: #718096;
-	}
-</style>

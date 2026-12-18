@@ -5,12 +5,14 @@
 	import { Card, SectionHeader, EmptyState } from '$lib/components/admin/ui';
 
 	let { data } = $props();
-	const { memorial, streams, slideshows } = data;
+	const memorial = $derived(data.memorial);
+	const streams = $derived(data.streams);
+	const slideshows = $derived(data.slideshows);
 </script>
 
 <Card class="mb-6">
 	<SectionHeader title="Memorial Content" icon="content-blocks" />
-	<p class="mb-4 -mt-2 text-sm text-slate-500">
+	<p class="-mt-2 mb-4 text-sm text-slate-500">
 		Reorder blocks (use the up/down arrows on each block) to change how content appears on the
 		public memorial page.
 	</p>
@@ -24,11 +26,8 @@
 
 {#if streams.some((s: any) => (s.mux?.recordings?.length ?? 0) > 0 || s.mux?.vodPlaybackId)}
 	<Card class="mb-6">
-		<SectionHeader
-			title="Published Recordings"
-			icon="recordings"
-		/>
-		<p class="mb-4 -mt-2 text-sm text-slate-500">
+		<SectionHeader title="Published Recordings" icon="recordings" />
+		<p class="-mt-2 mb-4 text-sm text-slate-500">
 			Choose which Mux recording(s) appear on the public page. Unselected sessions stay hidden.
 		</p>
 		<RecordingPicker

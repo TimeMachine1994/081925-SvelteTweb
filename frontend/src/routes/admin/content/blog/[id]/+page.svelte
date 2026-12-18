@@ -1,6 +1,19 @@
 <script lang="ts">
-	import AdminLayout from '$lib/components/admin/AdminLayout.svelte';
-	import { goto } from '$app/navigation';
+	import AdminPage from '$lib/components/admin/AdminPage.svelte';
+	import {
+		AdminIcon,
+		Alert,
+		Button,
+		Card,
+		Field,
+		Modal,
+		SectionHeader,
+		Spinner,
+		checkboxClass,
+		inputClass,
+		selectClass,
+		textareaClass
+	} from '$lib/components/admin/ui';
 	import { enhance } from '$app/forms';
 
 	let { data, form } = $props();
@@ -50,21 +63,21 @@
 
 	// Category options
 	const categories = [
-		{ value: 'memorial-planning', label: '💝 Memorial Planning' },
-		{ value: 'grief-support', label: '🤝 Grief Support' },
-		{ value: 'technology', label: '💻 Technology' },
-		{ value: 'funeral-industry', label: '🏥 Funeral Industry' },
-		{ value: 'livestreaming', label: '📹 Livestreaming' },
-		{ value: 'company-news', label: '📰 Company News' },
-		{ value: 'customer-stories', label: '⭐ Customer Stories' }
+		{ value: 'memorial-planning', label: 'Memorial Planning' },
+		{ value: 'grief-support', label: 'Grief Support' },
+		{ value: 'technology', label: 'Technology' },
+		{ value: 'funeral-industry', label: 'Funeral Industry' },
+		{ value: 'livestreaming', label: 'Livestreaming' },
+		{ value: 'company-news', label: 'Company News' },
+		{ value: 'customer-stories', label: 'Customer Stories' }
 	];
 
 	// Status options
 	const statuses = [
-		{ value: 'draft', label: '📝 Draft' },
-		{ value: 'published', label: '✅ Published' },
-		{ value: 'scheduled', label: '🕒 Scheduled' },
-		{ value: 'archived', label: '📦 Archived' }
+		{ value: 'draft', label: 'Draft' },
+		{ value: 'published', label: 'Published' },
+		{ value: 'scheduled', label: 'Scheduled' },
+		{ value: 'archived', label: 'Archived' }
 	];
 
 	// Show form response messages
@@ -143,79 +156,77 @@
 	}
 </script>
 
-<AdminLayout
+<AdminPage
 	title="Edit Blog Post"
 	subtitle="Update article content and settings"
 	actions={[
 		{
 			label: 'View on Site',
-			icon: '🌐',
-			onclick: () => window.open(`/blog/${data.post.slug}`, '_blank')
+			icon: 'external',
+			href: `/blog/${data.post.slug}`,
+			external: true
 		},
 		{
 			label: 'Delete',
-			icon: '🗑️',
+			icon: 'delete',
 			variant: 'danger',
 			onclick: () => (showDeleteConfirm = true)
-		},
-		{
-			label: 'Back to List',
-			icon: '◀️',
-			onclick: () => goto('/admin/content/blog')
 		}
 	]}
 >
-	<div class="edit-blog-form">
+	<div class="mx-auto max-w-4xl">
 		{#if error}
-			<div class="error-banner">
-				<span class="error-icon">⚠️</span>
-				<span>{error}</span>
-			</div>
+			<Alert variant="danger" class="mb-6">{error}</Alert>
 		{/if}
 
 		{#if successMessage}
-			<div class="success-banner">
-				<span class="success-icon">✅</span>
-				<span>{successMessage}</span>
-			</div>
+			<Alert variant="success" class="mb-6">{successMessage}</Alert>
 		{/if}
 
-		<div class="metadata-card">
-			<div class="metadata-item">
-				<span class="metadata-label">Post ID:</span>
-				<span class="metadata-value">{data.post.id}</span>
+		<div
+			class="mb-6 flex flex-wrap gap-x-6 gap-y-2 rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm"
+		>
+			<div>
+				<span class="text-slate-500">Post ID:</span>
+				<span class="font-mono text-xs text-slate-800">{data.post.id}</span>
 			</div>
-			<div class="metadata-item">
-				<span class="metadata-label">Views:</span>
-				<span class="metadata-value">{data.post.viewCount}</span>
+			<div>
+				<span class="text-slate-500">Views:</span>
+				<span class="font-medium text-slate-800">{data.post.viewCount}</span>
 			</div>
-			<div class="metadata-item">
-				<span class="metadata-label">Reading Time:</span>
-				<span class="metadata-value">{data.post.readingTime} min</span>
+			<div>
+				<span class="text-slate-500">Reading Time:</span>
+				<span class="font-medium text-slate-800">{data.post.readingTime} min</span>
 			</div>
 			{#if data.post.publishedAt}
-				<div class="metadata-item">
-					<span class="metadata-label">Published:</span>
-					<span class="metadata-value">{new Date(data.post.publishedAt).toLocaleDateString()}</span>
+				<div>
+					<span class="text-slate-500">Published:</span>
+					<span class="font-medium text-slate-800"
+						>{new Date(data.post.publishedAt).toLocaleDateString()}</span
+					>
 				</div>
 			{/if}
 		</div>
 
-		<form method="POST" action="?/update" use:enhance={() => {
-			loading = true;
-			error = '';
-			successMessage = '';
-			return async ({ result, update }) => {
-				loading = false;
-				await update();
-			};
-		}}>
-			<div class="form-section">
-				<h3 class="section-title">Basic Information</h3>
+		<form
+			method="POST"
+			action="?/update"
+			use:enhance={() => {
+				loading = true;
+				error = '';
+				successMessage = '';
+				return async ({ result, update }) => {
+					loading = false;
+					await update();
+				};
+			}}
+		>
+			<Card class="mb-6 space-y-4">
+				<SectionHeader title="Basic Information" />
 
-				<div class="form-group">
-					<label for="title">Title *</label>
+				<Field label="Title" id="title" required>
 					<input
+						class={inputClass}
 						type="text"
 						id="title"
 						name="title"
@@ -223,12 +234,12 @@
 						required
 						placeholder="Enter blog post title"
 					/>
-				</div>
+				</Field>
 
-				<div class="form-group">
-					<label for="slug">URL Slug *</label>
-					<div class="slug-group">
+				<Field label="URL Slug" id="slug" required hint={`Preview: /blog/${formData.slug}`}>
+					<div class="flex gap-2">
 						<input
+							class={inputClass}
 							type="text"
 							id="slug"
 							name="slug"
@@ -236,16 +247,13 @@
 							required
 							placeholder="url-friendly-slug"
 						/>
-						<button type="button" class="btn-generate" onclick={generateSlug}>
-							Generate
-						</button>
+						<Button onclick={generateSlug}>Generate</Button>
 					</div>
-					<div class="field-hint">Preview: /blog/{formData.slug}</div>
-				</div>
+				</Field>
 
-				<div class="form-group">
-					<label for="excerpt">Excerpt *</label>
+				<Field label="Excerpt" id="excerpt" required>
 					<textarea
+						class={textareaClass}
 						id="excerpt"
 						name="excerpt"
 						bind:value={formData.excerpt}
@@ -253,11 +261,16 @@
 						rows="3"
 						placeholder="Brief summary (150-200 characters recommended)"
 					></textarea>
-				</div>
+				</Field>
 
-				<div class="form-group">
-					<label for="content">Content (Markdown) *</label>
+				<Field
+					label="Content (Markdown)"
+					id="content"
+					required
+					hint="Markdown supported: **bold**, *italic*, [links](url), # headings, etc."
+				>
 					<textarea
+						class={textareaClass}
 						id="content"
 						name="content"
 						bind:value={formData.content}
@@ -265,740 +278,310 @@
 						rows="15"
 						placeholder="Write your blog post content in Markdown format..."
 					></textarea>
-					<div class="field-hint">
-						Markdown supported: **bold**, *italic*, [links](url), # headings, etc.
-					</div>
-				</div>
+				</Field>
 
-				<div class="form-row">
-					<div class="form-group">
-						<label for="category">Category *</label>
-						<select id="category" name="category" bind:value={formData.category} required>
-							{#each categories as cat}
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+					<Field label="Category" id="category" required>
+						<select
+							class={selectClass}
+							id="category"
+							name="category"
+							bind:value={formData.category}
+							required
+						>
+							{#each categories as cat (cat.value)}
 								<option value={cat.value}>{cat.label}</option>
 							{/each}
 						</select>
-					</div>
+					</Field>
 
-					<div class="form-group">
-						<label for="status">Status *</label>
-						<select id="status" name="status" bind:value={formData.status} required>
-							{#each statuses as status}
+					<Field label="Status" id="status" required>
+						<select
+							class={selectClass}
+							id="status"
+							name="status"
+							bind:value={formData.status}
+							required
+						>
+							{#each statuses as status (status.value)}
 								<option value={status.value}>{status.label}</option>
 							{/each}
 						</select>
-					</div>
+					</Field>
 				</div>
 
-				<div class="form-group">
-					<label for="tags">Tags</label>
+				<Field label="Tags" id="tags" hint="Separate multiple tags with commas">
 					<input
+						class={inputClass}
 						type="text"
 						id="tags"
 						name="tags"
 						bind:value={formData.tags}
 						placeholder="memorial, livestreaming, grief (comma-separated)"
 					/>
-					<div class="field-hint">Separate multiple tags with commas</div>
-				</div>
+				</Field>
 
-				<div class="form-group checkbox">
-					<label>
-						<input type="checkbox" name="featured" value="true" bind:checked={formData.featured} />
-						<span>Feature this post on homepage</span>
-					</label>
-				</div>
-			</div>
+				<label class="inline-flex items-center gap-2 text-sm text-slate-700">
+					<input
+						type="checkbox"
+						class={checkboxClass}
+						name="featured"
+						value="true"
+						bind:checked={formData.featured}
+					/>
+					<span>Feature this post on homepage</span>
+				</label>
+			</Card>
 
-			<div class="form-section">
-				<h3 class="section-title">Author Information</h3>
+			<Card class="mb-6 space-y-4">
+				<SectionHeader title="Author Information" />
 
-				<div class="form-row">
-					<div class="form-group">
-						<label for="authorName">Author Name *</label>
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+					<Field label="Author Name" id="authorName" required>
 						<input
+							class={inputClass}
 							type="text"
 							id="authorName"
 							name="authorName"
 							bind:value={formData.authorName}
 							required
 						/>
-					</div>
+					</Field>
 
-					<div class="form-group">
-						<label for="authorEmail">Author Email *</label>
+					<Field label="Author Email" id="authorEmail" required>
 						<input
+							class={inputClass}
 							type="email"
 							id="authorEmail"
 							name="authorEmail"
 							bind:value={formData.authorEmail}
 							required
 						/>
-					</div>
+					</Field>
 				</div>
 
-				<div class="form-group">
-					<label for="authorBio">Author Bio</label>
+				<Field label="Author Bio" id="authorBio">
 					<textarea
+						class={textareaClass}
 						id="authorBio"
 						name="authorBio"
 						bind:value={formData.authorBio}
 						rows="2"
 						placeholder="Brief author biography"
 					></textarea>
-				</div>
+				</Field>
 
-				<div class="form-group">
-					<label for="authorAvatar">Author Avatar</label>
-					<div class="file-upload-container">
+				<Field
+					label="Author Avatar"
+					id="authorAvatarFile"
+					hint="Recommended: Square image, 200x200px minimum"
+				>
+					<div class="flex flex-wrap items-center gap-4">
 						<input
 							type="file"
 							id="authorAvatarFile"
 							accept="image/*"
 							onchange={handleAvatarUpload}
 							disabled={uploadingAvatar}
-							class="file-input"
+							class="sr-only"
 						/>
-						<label for="authorAvatarFile" class="file-upload-label">
-							{uploadingAvatar ? '⏳ Uploading...' : '📁 Choose Avatar Image'}
+						<label
+							for="authorAvatarFile"
+							class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+						>
+							{#if uploadingAvatar}
+								<Spinner size={14} /> Uploading...
+							{:else}
+								<AdminIcon name="upload" size={16} /> Choose Avatar Image
+							{/if}
 						</label>
 						{#if formData.authorAvatar}
-							<div class="current-image">
-								<img src={formData.authorAvatar} alt="Author avatar" class="avatar-preview" />
+							<div class="relative">
+								<img
+									src={formData.authorAvatar}
+									alt="Author avatar"
+									class="h-16 w-16 rounded-full border border-slate-200 object-cover"
+								/>
 								<button
 									type="button"
-									class="remove-image"
+									class="absolute -top-1 -right-1 rounded-full bg-red-600 p-0.5 text-white hover:bg-red-700"
+									aria-label="Remove avatar"
 									onclick={() => (formData.authorAvatar = '')}
 								>
-									✕
+									<AdminIcon name="close" size={12} />
 								</button>
 							</div>
 						{/if}
 					</div>
 					<input type="hidden" name="authorAvatar" value={formData.authorAvatar} />
-					<div class="field-hint">Recommended: Square image, 200x200px minimum</div>
-				</div>
-			</div>
+				</Field>
+			</Card>
 
-			<div class="form-section">
-				<h3 class="section-title">Featured Image</h3>
+			<Card class="mb-6 space-y-4">
+				<SectionHeader title="Featured Image" />
 
-				<div class="form-group">
-					<label for="featuredImage">Upload Featured Image</label>
-					<div class="file-upload-container">
+				<Field
+					label="Upload Featured Image"
+					id="featuredImageFile"
+					hint="Recommended: 1200x630px for best display"
+				>
+					<div class="flex flex-col items-start gap-3">
 						<input
 							type="file"
 							id="featuredImageFile"
 							accept="image/*"
 							onchange={handleFeaturedImageUpload}
 							disabled={uploadingImage}
-							class="file-input"
+							class="sr-only"
 						/>
-						<label for="featuredImageFile" class="file-upload-label">
-							{uploadingImage ? '⏳ Uploading...' : '📁 Choose Featured Image'}
+						<label
+							for="featuredImageFile"
+							class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+						>
+							{#if uploadingImage}
+								<Spinner size={14} /> Uploading...
+							{:else}
+								<AdminIcon name="upload" size={16} /> Choose Featured Image
+							{/if}
 						</label>
 						{#if formData.featuredImage}
-							<div class="current-image">
-								<img src={formData.featuredImage} alt="Featured" class="featured-preview" />
-								<button
-									type="button"
-									class="remove-image"
+							<div class="flex flex-col items-start gap-2">
+								<img
+									src={formData.featuredImage}
+									alt="Featured"
+									class="max-h-60 rounded-md border border-slate-200 object-cover"
+								/>
+								<Button
+									size="sm"
+									variant="ghost"
+									icon="close"
 									onclick={() => (formData.featuredImage = '')}
 								>
-									✕ Remove
-								</button>
+									Remove
+								</Button>
 							</div>
 						{/if}
 					</div>
 					<input type="hidden" name="featuredImage" value={formData.featuredImage} />
-					<div class="field-hint">Recommended: 1200x630px for best display</div>
-				</div>
+				</Field>
 
-				<div class="form-group">
-					<label for="featuredImageAlt">Alt Text</label>
+				<Field label="Alt Text" id="featuredImageAlt">
 					<input
+						class={inputClass}
 						type="text"
 						id="featuredImageAlt"
 						name="featuredImageAlt"
 						bind:value={formData.featuredImageAlt}
 						placeholder="Describe the image for accessibility"
 					/>
-				</div>
-			</div>
+				</Field>
+			</Card>
 
-			<button type="button" class="toggle-advanced" onclick={() => (showAdvanced = !showAdvanced)}>
-				{showAdvanced ? '▼' : '▶'} SEO Settings
+			<button
+				type="button"
+				class="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+				aria-expanded={showAdvanced}
+				onclick={() => (showAdvanced = !showAdvanced)}
+			>
+				<AdminIcon name={showAdvanced ? 'chevron-down' : 'chevron-right'} size={16} />
+				SEO Settings
 			</button>
 
 			{#if showAdvanced}
-				<div class="form-section">
-					<h3 class="section-title">SEO Metadata</h3>
+				<Card class="mb-6 space-y-4">
+					<SectionHeader title="SEO Metadata" />
 
-					<div class="form-group">
-						<label for="metaTitle">Meta Title</label>
+					<Field label="Meta Title" id="metaTitle" hint="60 characters max for best display">
 						<input
+							class={inputClass}
 							type="text"
 							id="metaTitle"
 							name="metaTitle"
 							bind:value={formData.metaTitle}
 							placeholder="Leave blank to use post title"
 						/>
-						<div class="field-hint">60 characters max for best display</div>
-					</div>
+					</Field>
 
-					<div class="form-group">
-						<label for="metaDescription">Meta Description</label>
+					<Field
+						label="Meta Description"
+						id="metaDescription"
+						hint="160 characters max for best display"
+					>
 						<textarea
+							class={textareaClass}
 							id="metaDescription"
 							name="metaDescription"
 							bind:value={formData.metaDescription}
 							rows="2"
 							placeholder="Leave blank to use excerpt"
 						></textarea>
-						<div class="field-hint">160 characters max for best display</div>
-					</div>
+					</Field>
 
-					<div class="form-group">
-						<label for="keywords">SEO Keywords</label>
+					<Field label="SEO Keywords" id="keywords">
 						<input
+							class={inputClass}
 							type="text"
 							id="keywords"
 							name="keywords"
 							bind:value={formData.keywords}
 							placeholder="memorial planning, livestream service (comma-separated)"
 						/>
-					</div>
-				</div>
+					</Field>
+				</Card>
 			{/if}
 
-			<div class="form-actions">
-				<button type="button" class="btn-secondary" onclick={() => goto('/admin/content/blog')}>
-					Cancel
-				</button>
-				<button type="submit" class="btn-primary" disabled={loading}>
+			<div class="flex flex-wrap justify-end gap-3">
+				<Button href="/admin/content/blog" class="min-h-11 sm:min-h-0">Cancel</Button>
+				<Button type="submit" variant="primary" icon="save" {loading} class="min-h-11 sm:min-h-0">
 					{loading ? 'Saving...' : 'Save Changes'}
-				</button>
+				</Button>
 			</div>
 		</form>
-
-		{#if showDeleteConfirm}
-			<div class="modal-overlay" onclick={() => (showDeleteConfirm = false)}>
-				<div class="modal-content" onclick={(e) => e.stopPropagation()}>
-					<h3>Delete Blog Post?</h3>
-					<p>
-						Are you sure you want to delete "<strong>{data.post.title}</strong>"? This action cannot
-						be undone.
-					</p>
-					<div class="modal-actions">
-						<button
-							class="btn-secondary"
-							onclick={() => (showDeleteConfirm = false)}
-							disabled={deleteLoading}
-						>
-							Cancel
-						</button>
-						<form method="POST" action="?/delete" use:enhance={() => {
-							deleteLoading = true;
-							return async ({ result, update }) => {
-								deleteLoading = false;
-								await update();
-							};
-						}}>
-							<button type="submit" class="btn-danger" disabled={deleteLoading}>
-								{deleteLoading ? 'Deleting...' : 'Delete Post'}
-							</button>
-						</form>
-					</div>
-				</div>
-			</div>
-		{/if}
-
-		{#if showSuccessModal}
-			<div class="success-modal-overlay">
-				<div class="success-modal-content">
-					<div class="success-icon-large">✅</div>
-					<h3>Changes Saved!</h3>
-					<p>Your blog post has been updated successfully.</p>
-				</div>
-			</div>
-		{/if}
 	</div>
-</AdminLayout>
-
-<style>
-	.edit-blog-form {
-		max-width: 1000px;
-		margin: 0 auto;
-	}
-
-	.error-banner {
-		background: #fee;
-		border: 1px solid #fcc;
-		color: #c33;
-		padding: 1rem;
-		border-radius: 8px;
-		margin-bottom: 1.5rem;
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.success-banner {
-		background: #efe;
-		border: 1px solid #cfc;
-		color: #363;
-		padding: 1rem;
-		border-radius: 8px;
-		margin-bottom: 1.5rem;
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.error-icon,
-	.success-icon {
-		font-size: 1.25rem;
-	}
-
-	.metadata-card {
-		background: white;
-		border-radius: 8px;
-		padding: 1rem;
-		margin-bottom: 1.5rem;
-		border: 1px solid #e5e7eb;
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-		gap: 1rem;
-	}
-
-	.metadata-item {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-	}
-
-	.metadata-label {
-		font-size: 0.75rem;
-		color: #6b7280;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-	}
-
-	.metadata-value {
-		font-size: 1rem;
-		font-weight: 600;
-		color: #1f2937;
-	}
-
-	.form-section {
-		background: white;
-		border-radius: 8px;
-		padding: 1.5rem;
-		margin-bottom: 1.5rem;
-		border: 1px solid #e5e7eb;
-	}
-
-	.section-title {
-		font-size: 1.125rem;
-		font-weight: 600;
-		color: #1f2937;
-		margin: 0 0 1.5rem 0;
-		padding-bottom: 0.75rem;
-		border-bottom: 1px solid #e5e7eb;
-	}
-
-	.form-group {
-		margin-bottom: 1.25rem;
-	}
-
-	.form-group:last-child {
-		margin-bottom: 0;
-	}
-
-	.form-group label {
-		display: block;
-		font-weight: 500;
-		color: #374151;
-		margin-bottom: 0.5rem;
-		font-size: 0.875rem;
-	}
-
-	.form-group input[type='text'],
-	.form-group input[type='email'],
-	.form-group input[type='url'],
-	.form-group select,
-	.form-group textarea {
-		width: 100%;
-		padding: 0.625rem;
-		border: 1px solid #d1d5db;
-		border-radius: 6px;
-		font-size: 0.875rem;
-		transition: all 0.15s;
-	}
-
-	.form-group input:focus,
-	.form-group select:focus,
-	.form-group textarea:focus {
-		outline: none;
-		border-color: #3b82f6;
-		box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-	}
-
-	.form-group textarea {
-		resize: vertical;
-		font-family: 'Courier New', monospace;
-	}
-
-	.form-row {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 1rem;
-	}
-
-	.slug-group {
-		display: flex;
-		gap: 0.5rem;
-	}
-
-	.slug-group input {
-		flex: 1;
-	}
-
-	.btn-generate {
-		padding: 0.625rem 1rem;
-		background: #f3f4f6;
-		border: 1px solid #d1d5db;
-		border-radius: 6px;
-		font-size: 0.875rem;
-		font-weight: 500;
-		cursor: pointer;
-		transition: all 0.15s;
-	}
-
-	.btn-generate:hover {
-		background: #e5e7eb;
-	}
-
-	.image-preview {
-		margin-top: 0.75rem;
-		border-radius: 8px;
-		overflow: hidden;
-		border: 1px solid #e5e7eb;
-	}
-
-	.image-preview img {
-		width: 100%;
-		height: auto;
-		display: block;
-	}
-
-	.field-hint {
-		font-size: 0.75rem;
-		color: #6b7280;
-		margin-top: 0.25rem;
-	}
-
-	.form-group.checkbox label {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		cursor: pointer;
-	}
-
-	.form-group.checkbox input[type='checkbox'] {
-		width: auto;
-		cursor: pointer;
-	}
-
-	.toggle-advanced {
-		background: #f3f4f6;
-		border: 1px solid #d1d5db;
-		padding: 0.75rem 1rem;
-		border-radius: 6px;
-		cursor: pointer;
-		width: 100%;
-		text-align: left;
-		font-weight: 500;
-		color: #374151;
-		margin-bottom: 1.5rem;
-		transition: all 0.15s;
-	}
-
-	.toggle-advanced:hover {
-		background: #e5e7eb;
-	}
-
-	.form-actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: 1rem;
-		padding-top: 1.5rem;
-		border-top: 1px solid #e5e7eb;
-	}
-
-	.btn-primary,
-	.btn-secondary,
-	.btn-danger {
-		padding: 0.625rem 1.5rem;
-		border-radius: 6px;
-		font-weight: 500;
-		cursor: pointer;
-		transition: all 0.15s;
-		border: none;
-		font-size: 0.875rem;
-	}
-
-	.btn-primary {
-		background: #d5ba7f;
-		color: white;
-	}
-
-	.btn-primary:hover:not(:disabled) {
-		background: #c4a86e;
-	}
-
-	.btn-primary:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
-	.btn-secondary {
-		background: white;
-		color: #374151;
-		border: 1px solid #d1d5db;
-	}
-
-	.btn-secondary:hover:not(:disabled) {
-		background: #f3f4f6;
-	}
-
-	.btn-danger {
-		background: #dc2626;
-		color: white;
-	}
-
-	.btn-danger:hover:not(:disabled) {
-		background: #b91c1c;
-	}
-
-	.btn-danger:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
-	.modal-overlay {
-		position: fixed;
-		top: 0;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		background: rgba(0, 0, 0, 0.5);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 1000;
-	}
-
-	.modal-content {
-		background: white;
-		border-radius: 12px;
-		padding: 2rem;
-		max-width: 500px;
-		width: 90%;
-		box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-	}
-
-	.modal-content h3 {
-		margin: 0 0 1rem 0;
-		font-size: 1.25rem;
-		color: #1f2937;
-	}
-
-	.modal-content p {
-		margin: 0 0 1.5rem 0;
-		color: #6b7280;
-		line-height: 1.6;
-	}
-
-	.modal-actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: 1rem;
-	}
-
-	/* File Upload Styles */
-	.file-upload-container {
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-	}
-
-	.file-input {
-		display: none;
-	}
-
-	.file-upload-label {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.5rem;
-		padding: 0.75rem 1.5rem;
-		background: #f3f4f6;
-		border: 2px dashed #d1d5db;
-		border-radius: 8px;
-		color: #374151;
-		font-weight: 500;
-		cursor: pointer;
-		transition: all 0.15s;
-		text-align: center;
-	}
-
-	.file-upload-label:hover {
-		background: #e5e7eb;
-		border-color: #d5ba7f;
-	}
-
-	.current-image {
-		position: relative;
-		display: inline-block;
-		margin-top: 0.5rem;
-	}
-
-	.featured-preview {
-		max-width: 100%;
-		max-height: 400px;
-		border-radius: 8px;
-		border: 1px solid #e5e7eb;
-		display: block;
-	}
-
-	.avatar-preview {
-		width: 150px;
-		height: 150px;
-		border-radius: 50%;
-		object-fit: cover;
-		border: 2px solid #e5e7eb;
-		display: block;
-	}
-
-	.remove-image {
-		position: absolute;
-		top: 0.5rem;
-		right: 0.5rem;
-		background: rgba(220, 38, 38, 0.9);
-		color: white;
-		border: none;
-		border-radius: 6px;
-		padding: 0.375rem 0.75rem;
-		font-size: 0.875rem;
-		cursor: pointer;
-		transition: all 0.15s;
-		font-weight: 500;
-	}
-
-	.remove-image:hover {
-		background: rgba(185, 28, 28, 0.9);
-	}
-
-	/* Success Modal */
-	.success-modal-overlay {
-		position: fixed;
-		top: 0;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		background: rgba(0, 0, 0, 0.3);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 2000;
-		animation: fadeIn 0.2s ease-out;
-	}
-
-	.success-modal-content {
-		background: white;
-		border-radius: 16px;
-		padding: 2.5rem 3rem;
-		max-width: 400px;
-		width: 90%;
-		box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-		text-align: center;
-		animation: slideUp 0.3s ease-out;
-	}
-
-	.success-icon-large {
-		font-size: 4rem;
-		margin-bottom: 1rem;
-		animation: scaleIn 0.4s ease-out;
-	}
-
-	.success-modal-content h3 {
-		margin: 0 0 0.75rem 0;
-		font-size: 1.5rem;
-		color: #059669;
-		font-weight: 600;
-	}
-
-	.success-modal-content p {
-		margin: 0;
-		color: #6b7280;
-		font-size: 1rem;
-		line-height: 1.6;
-	}
-
-	@keyframes fadeIn {
-		from {
-			opacity: 0;
-		}
-		to {
-			opacity: 1;
-		}
-	}
-
-	@keyframes slideUp {
-		from {
-			transform: translateY(20px);
-			opacity: 0;
-		}
-		to {
-			transform: translateY(0);
-			opacity: 1;
-		}
-	}
-
-	@keyframes scaleIn {
-		from {
-			transform: scale(0.5);
-			opacity: 0;
-		}
-		to {
-			transform: scale(1);
-			opacity: 1;
-		}
-	}
-
-	@media (max-width: 768px) {
-		.form-row {
-			grid-template-columns: 1fr;
-		}
-
-		.form-section {
-			padding: 1rem;
-		}
-
-		.form-actions,
-		.modal-actions {
-			flex-direction: column;
-		}
-
-		.btn-primary,
-		.btn-secondary,
-		.btn-danger {
-			width: 100%;
-		}
-
-		.metadata-card {
-			grid-template-columns: 1fr;
-		}
-	}
-</style>
+</AdminPage>
+
+<Modal
+	open={showDeleteConfirm}
+	title="Delete Blog Post?"
+	size="sm"
+	dismissible={!deleteLoading}
+	onClose={() => (showDeleteConfirm = false)}
+>
+	<p class="text-sm text-slate-600">
+		Are you sure you want to delete "<strong class="text-slate-900">{data.post.title}</strong>"?
+		This action cannot be undone.
+	</p>
+	{#snippet footer()}
+		<Button onclick={() => (showDeleteConfirm = false)} disabled={deleteLoading}>Cancel</Button>
+		<form
+			method="POST"
+			action="?/delete"
+			use:enhance={() => {
+				deleteLoading = true;
+				return async ({ result, update }) => {
+					deleteLoading = false;
+					await update();
+				};
+			}}
+		>
+			<Button type="submit" variant="danger" icon="delete" loading={deleteLoading}
+				>Delete Post</Button
+			>
+		</form>
+	{/snippet}
+</Modal>
+
+{#if showSuccessModal}
+	<div
+		class="pointer-events-none fixed inset-0 z-[200] flex items-center justify-center p-4"
+		role="status"
+	>
+		<div
+			class="flex flex-col items-center gap-2 rounded-lg bg-white px-10 py-8 text-center shadow-xl"
+		>
+			<span class="text-green-600"><AdminIcon name="complete" size={48} /></span>
+			<h3 class="text-lg font-semibold text-slate-900">Changes Saved!</h3>
+			<p class="text-sm text-slate-600">Your blog post has been updated successfully.</p>
+		</div>
+	</div>
+{/if}

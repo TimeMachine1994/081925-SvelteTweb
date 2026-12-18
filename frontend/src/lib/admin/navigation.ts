@@ -1,24 +1,24 @@
 /**
  * ADMIN NAVIGATION CONFIGURATION
- * 
+ *
  * Domain-based navigation structure following ADMIN_REFACTOR_1_ARCHITECTURE.md
  */
+
+import type { IconKey } from './icons';
 
 export interface NavItem {
 	id: string;
 	label: string;
 	href: string;
-	icon: string;
+	icon: IconKey;
 	description?: string;
 	requiredPermission?: { resource: string; action: string };
-	children?: NavItem[];
-	badge?: () => Promise<number | null>;
 }
 
 export interface NavDomain {
 	id: string;
 	label: string;
-	icon: string;
+	icon: IconKey;
 	items: NavItem[];
 }
 
@@ -59,6 +59,14 @@ export const ADMIN_NAV: NavDomain[] = [
 				href: '/admin/services/streams',
 				icon: 'streams',
 				description: 'Livestreams across all memorials',
+				requiredPermission: { resource: 'stream', action: 'read' }
+			},
+			{
+				id: 'recordings',
+				label: 'Recordings',
+				href: '/admin/services/recordings',
+				icon: 'recordings',
+				description: 'Choose which recordings appear on memorial pages',
 				requiredPermission: { resource: 'stream', action: 'read' }
 			},
 			{
@@ -151,6 +159,40 @@ export const ADMIN_NAV: NavDomain[] = [
 ];
 
 /**
+ * Breadcrumb entry. Crumbs without an `href` render as plain text (e.g. the
+ * nav domain, which has no page of its own).
+ */
+export interface Crumb {
+	label: string;
+	href?: string;
+}
+
+/** A header action button rendered by `AdminPage`. */
+export interface AdminPageAction {
+	label: string;
+	icon?: IconKey;
+	variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
+	onclick?: () => void;
+	href?: string;
+	/** Open `href` in a new tab. */
+	external?: boolean;
+	disabled?: boolean;
+	loading?: boolean;
+}
+
+/**
+ * Routes rendered without the admin shell (sidebar/top bar) — full-screen
+ * tools. These pages use a `+page@admin.svelte` layout reset.
+ */
+export const FULLSCREEN_ROUTE_IDS: readonly string[] = [
+	'/admin/services/memorials/[memorialId]/switcher'
+];
+
+export function isFullscreenRoute(routeId: string | null | undefined): boolean {
+	return !!routeId && FULLSCREEN_ROUTE_IDS.includes(routeId);
+}
+
+/**
  * Get nav items accessible to a user based on permissions
  */
 export function getAccessibleNav(
@@ -166,59 +208,48 @@ export function getAccessibleNav(
 }
 
 /**
- * Flatten navigation for search
+ * Whether a nav item should be highlighted for the current path. The
+ * dashboard matches exactly; every other item also matches its sub-pages
+ * (e.g. a memorial detail page highlights "Memorials").
  */
-export function getFlatNav(): NavItem[] {
-	const flat: NavItem[] = [];
-	
+export function isNavItemActive(pathname: string, href: string): boolean {
+	const path = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
+	if (href === '/admin') return path === '/admin';
+	return path === href || path.startsWith(href + '/');
+}
+
+/**
+ * Find the nav item (and its domain) whose href is the longest prefix of
+ * `pathname`.
+ */
+function findNavMatch(pathname: string): { domain: NavDomain; item: NavItem } | null {
+	let best: { domain: NavDomain; item: NavItem } | null = null;
 	for (const domain of ADMIN_NAV) {
 		for (const item of domain.items) {
-			flat.push(item);
-			if (item.children) {
-				flat.push(...item.children);
+			if (item.href === '/admin') continue;
+			if (isNavItemActive(pathname, item.href)) {
+				if (!best || item.href.length > best.item.href.length) best = { domain, item };
 			}
 		}
 	}
-	
-	return flat;
+	return best;
 }
 
 /**
- * Find nav item by href
+ * Build breadcrumb trail from current path. `currentLabel` (usually the page
+ * title) is appended when the page is deeper than its nav item.
  */
-export function findNavItem(href: string): NavItem | null {
-	const flat = getFlatNav();
-	return flat.find((item) => item.href === href) || null;
-}
+export function getBreadcrumbs(pathname: string, currentLabel?: string): Crumb[] {
+	const breadcrumbs: Crumb[] = [{ label: 'Admin', href: '/admin' }];
+	const match = findNavMatch(pathname);
+	if (!match) return breadcrumbs;
 
-/**
- * Build breadcrumb trail from current path
- */
-export function getBreadcrumbs(pathname: string): Array<{ label: string; href: string }> {
-	const breadcrumbs: Array<{ label: string; href: string }> = [
-		{ label: 'Admin', href: '/admin' }
-	];
+	breadcrumbs.push({ label: match.domain.label });
+	breadcrumbs.push({ label: match.item.label, href: match.item.href });
 
-	// Find matching nav item
-	const navItem = findNavItem(pathname);
-	if (navItem) {
-		// Find parent domain
-		for (const domain of ADMIN_NAV) {
-			if (domain.items.some((item) => item.id === navItem.id)) {
-				breadcrumbs.push({
-					label: domain.label,
-					href: `#${domain.id}`
-				});
-				break;
-			}
-		}
-
-		// Add current item
-		breadcrumbs.push({
-			label: navItem.label,
-			href: navItem.href
-		});
+	const path = pathname.replace(/\/$/, '');
+	if (path !== match.item.href && currentLabel && currentLabel !== match.item.label) {
+		breadcrumbs.push({ label: currentLabel, href: path });
 	}
-
 	return breadcrumbs;
 }

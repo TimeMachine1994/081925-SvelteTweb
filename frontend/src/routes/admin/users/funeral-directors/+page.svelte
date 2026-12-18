@@ -4,16 +4,14 @@ FUNERAL DIRECTORS ADMIN PAGE
 Manage funeral home partners
 -->
 <script lang="ts">
-	import AdminLayout from '$lib/components/admin/AdminLayout.svelte';
+	import AdminPage from '$lib/components/admin/AdminPage.svelte';
 	import DataGrid from '$lib/components/admin/DataGrid.svelte';
 	import FilterBuilder from '$lib/components/admin/FilterBuilder.svelte';
-	import { can } from '$lib/stores/adminUser';
 	import { applyFilters, type FilterRule } from '$lib/utils/filter-utils';
 
 	let { data } = $props();
 
 	// State
-	let selectedDirectors = $state<Set<string>>(new Set());
 	let showFilters = $state(false);
 	let activeFilters = $state<FilterRule[]>([]);
 
@@ -87,15 +85,14 @@ Manage funeral home partners
 			}
 		}
 	];
-
 </script>
 
-<AdminLayout
+<AdminPage
 	title="Funeral Directors"
 	subtitle="Manage funeral home partners and their accounts"
 	actions={[
 		{
-			label: 'Filters',
+			label: showFilters ? 'Hide filters' : 'Filters',
 			icon: 'filter',
 			onclick: () => (showFilters = !showFilters)
 		}
@@ -127,11 +124,5 @@ Manage funeral home partners
 		</div>
 	{/if}
 
-	<DataGrid
-		{columns}
-		data={filteredDirectors}
-		selectable={$can('funeral_director', 'update')}
-		bind:selectedMemorials={selectedDirectors}
-		resourceType="funeral_director"
-	/>
-</AdminLayout>
+	<DataGrid {columns} data={filteredDirectors} resourceType="funeral_director" />
+</AdminPage>

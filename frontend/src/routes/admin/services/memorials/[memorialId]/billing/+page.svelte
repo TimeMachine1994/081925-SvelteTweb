@@ -4,11 +4,21 @@
 	import AdminScheduleEditor from '$lib/components/admin/AdminScheduleEditor.svelte';
 	import ScheduleRequestsPanel from '$lib/components/admin/ScheduleRequestsPanel.svelte';
 	import MemorialInvoicesPanel from '$lib/components/admin/MemorialInvoicesPanel.svelte';
-	import { Card, SectionHeader, Button, Badge } from '$lib/components/admin/ui';
+	import {
+		Card,
+		SectionHeader,
+		Button,
+		Badge,
+		ConfirmDialog,
+		Field,
+		selectClass,
+		textareaClass
+	} from '$lib/components/admin/ui';
 	import { adminToast } from '$lib/stores/adminToast';
 
 	let { data } = $props();
-	const { memorial, scheduleRequests } = data;
+	const memorial = $derived(data.memorial);
+	const scheduleRequests = $derived(data.scheduleRequests);
 
 	async function handlePricingUpdate() {
 		await invalidateAll();
@@ -50,8 +60,11 @@
 		}
 	}
 
+	let confirmUnpaid = $state(false);
+	let isMarkingUnpaid = $state(false);
+
 	async function markUnpaid() {
-		if (!confirm('Mark this memorial as unpaid? This clears the manual payment record.')) return;
+		isMarkingUnpaid = true;
 		try {
 			const response = await fetch('/api/admin/bulk-actions', {
 				method: 'POST',
@@ -66,6 +79,9 @@
 			await invalidateAll();
 		} catch (err: any) {
 			adminToast.error(err.message || 'Failed to mark as unpaid');
+		} finally {
+			isMarkingUnpaid = false;
+			confirmUnpaid = false;
 		}
 	}
 </script>
@@ -89,24 +105,25 @@
 			</p>
 		{/if}
 		<div class="mt-3">
-			<Button size="sm" variant="secondary" onclick={markUnpaid}>Mark Unpaid</Button>
+			<Button size="sm" variant="secondary" onclick={() => (confirmUnpaid = true)}
+				>Mark Unpaid</Button
+			>
 		</div>
 	{:else if !showMarkPaid}
-		<Button size="sm" variant="primary" onclick={() => (showMarkPaid = true)}>💳 Mark Paid</Button>
+		<Button size="sm" variant="primary" icon="payment" onclick={() => (showMarkPaid = true)}>
+			Mark Paid
+		</Button>
 	{/if}
 
 	{#if showMarkPaid}
 		<div class="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4">
 			{#if markPaidError}<p class="text-sm text-red-600">{markPaidError}</p>{/if}
-			<div>
-				<label for="mark-paid-method" class="mb-1 block text-sm font-semibold text-slate-700"
-					>Payment method</label
-				>
+			<Field label="Payment method" id="mark-paid-method">
 				<select
 					id="mark-paid-method"
 					bind:value={markPaidMethod}
 					disabled={isMarkingPaid}
-					class="w-full rounded-md border border-slate-300 px-3 py-2 text-base focus:border-sky-500 focus:ring-2 focus:ring-sky-200 focus:outline-none"
+					class={selectClass}
 				>
 					<option value="cash">Cash</option>
 					<option value="check">Check</option>
@@ -114,20 +131,17 @@
 					<option value="zelle">Zelle</option>
 					<option value="manual">Other / Manual</option>
 				</select>
-			</div>
-			<div>
-				<label for="mark-paid-notes" class="mb-1 block text-sm font-semibold text-slate-700"
-					>Notes (optional)</label
-				>
+			</Field>
+			<Field label="Notes (optional)" id="mark-paid-notes">
 				<textarea
 					id="mark-paid-notes"
 					bind:value={markPaidNotes}
 					rows="2"
 					placeholder="e.g. Check #1234 received in person"
 					disabled={isMarkingPaid}
-					class="w-full rounded-md border border-slate-300 px-3 py-2 text-base focus:border-sky-500 focus:ring-2 focus:ring-sky-200 focus:outline-none"
+					class={textareaClass}
 				></textarea>
-			</div>
+			</Field>
 			<div class="flex flex-wrap gap-2">
 				<Button
 					variant="primary"
@@ -157,3 +171,13 @@
 <AdminScheduleEditor {memorial} onUpdate={handlePricingUpdate} />
 
 <CustomPricingEditor {memorial} onUpdate={handlePricingUpdate} />
+
+<ConfirmDialog
+	open={confirmUnpaid}
+	title="Mark as unpaid"
+	message="Mark this memorial as unpaid? This clears the manual payment record."
+	confirmLabel="Mark unpaid"
+	loading={isMarkingUnpaid}
+	onConfirm={markUnpaid}
+	onCancel={() => (confirmUnpaid = false)}
+/>

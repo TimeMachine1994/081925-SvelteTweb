@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { MemorialBlock, VideoGalleryConfig } from '$lib/types/memorial-blocks';
+	import { AdminIcon } from '../../ui';
 
 	interface Props {
 		block: MemorialBlock;
@@ -7,59 +8,27 @@
 
 	let { block }: Props = $props();
 
-	const config = block.config as VideoGalleryConfig;
+	const config = $derived(block.config as VideoGalleryConfig);
 	const sortedVideos = $derived([...(config.videos || [])].sort((a, b) => a.order - b.order));
 </script>
 
-<div class="video-gallery-preview">
+<div class="flex flex-col gap-1.5">
 	{#if config.title}
-		<div class="gallery-title">{config.title}</div>
+		<div class="font-medium text-slate-800">{config.title}</div>
 	{/if}
 	{#if sortedVideos.length > 0}
-		<ul class="video-list">
+		<ul class="flex flex-col gap-0.5 text-sm text-slate-600">
 			{#each sortedVideos.slice(0, 4) as video (video.id)}
-				<li>🎬 {video.title || 'Untitled video'}</li>
+				<li class="flex items-center gap-1.5">
+					<AdminIcon name="video" size={13} class="text-slate-400" />
+					{video.title || 'Untitled video'}
+				</li>
 			{/each}
 		</ul>
-		<span class="count-badge">{sortedVideos.length} video{sortedVideos.length === 1 ? '' : 's'}</span>
+		<span class="text-xs text-slate-500"
+			>{sortedVideos.length} video{sortedVideos.length === 1 ? '' : 's'}</span
+		>
 	{:else}
-		<span class="empty-text">No videos added yet</span>
+		<span class="text-xs text-slate-500 italic">No videos added yet</span>
 	{/if}
 </div>
-
-<style>
-	.video-gallery-preview {
-		display: flex;
-		flex-direction: column;
-		gap: 0.375rem;
-	}
-
-	.gallery-title {
-		font-size: 0.8125rem;
-		font-weight: 600;
-		color: #4a5568;
-	}
-
-	.video-list {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		display: flex;
-		flex-direction: column;
-		gap: 0.125rem;
-	}
-
-	.video-list li {
-		font-size: 0.8125rem;
-		color: #4a5568;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.count-badge,
-	.empty-text {
-		font-size: 0.75rem;
-		color: #718096;
-	}
-</style>

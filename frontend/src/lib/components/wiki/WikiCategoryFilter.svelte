@@ -11,8 +11,8 @@
 
 	const categories = $derived(() => {
 		const categoryMap = new Map<string, number>();
-		
-		pages.forEach(page => {
+
+		pages.forEach((page) => {
 			if (page.category) {
 				categoryMap.set(page.category, (categoryMap.get(page.category) || 0) + 1);
 			}
@@ -29,109 +29,33 @@
 	}
 </script>
 
-<div class="category-filter">
-	<h3 class="filter-title">Categories</h3>
-	
-	<ul class="category-list">
-		<li>
-			<button
-				class="category-btn"
-				class:active={selectedCategory === null}
-				onclick={() => selectCategory(null)}
-			>
-				<span class="category-name">All Pages</span>
-				<span class="category-count">{pages.length}</span>
-			</button>
-		</li>
-		
-		{#each categories() as category}
-			<li>
-				<button
-					class="category-btn"
-					class:active={selectedCategory === category.name}
-					onclick={() => selectCategory(category.name)}
-				>
-					<span class="category-name">{category.name}</span>
-					<span class="category-count">{category.count}</span>
-				</button>
-			</li>
+{#snippet categoryButton(name: string | null, label: string, count: number)}
+	{@const active = selectedCategory === name}
+	<button
+		class="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors {active
+			? 'bg-sky-50 font-medium text-sky-800'
+			: 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}"
+		aria-pressed={active}
+		onclick={() => selectCategory(name)}
+	>
+		<span class="truncate">{label}</span>
+		<span
+			class="rounded-full px-2 py-0.5 text-xs font-semibold {active
+				? 'bg-sky-100 text-sky-700'
+				: 'bg-slate-100 text-slate-500'}">{count}</span
+		>
+	</button>
+{/snippet}
+
+<div class="rounded-lg border border-slate-200 bg-white p-3">
+	<h3 class="px-3 pt-1 pb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+		Categories
+	</h3>
+
+	<ul class="flex flex-col gap-0.5">
+		<li>{@render categoryButton(null, 'All Pages', pages.length)}</li>
+		{#each categories() as category (category.name)}
+			<li>{@render categoryButton(category.name, category.name, category.count)}</li>
 		{/each}
 	</ul>
 </div>
-
-<style>
-	.category-filter {
-		padding: 1.5rem;
-		background: white;
-		border-radius: 0.5rem;
-		border: 1px solid #e5e7eb;
-	}
-
-	.filter-title {
-		font-size: 0.875rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		color: #6b7280;
-		margin-bottom: 1rem;
-		letter-spacing: 0.05em;
-	}
-
-	.category-list {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-	}
-
-	.category-btn {
-		width: 100%;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 0.75rem 1rem;
-		background: transparent;
-		border: none;
-		border-radius: 0.375rem;
-		cursor: pointer;
-		transition: all 0.2s;
-		text-align: left;
-		margin-bottom: 0.25rem;
-	}
-
-	.category-btn:hover {
-		background: #f3f4f6;
-	}
-
-	.category-btn.active {
-		background: #fef3c7;
-		color: #92400e;
-	}
-
-	.category-name {
-		font-size: 0.9375rem;
-		color: #4b5563;
-	}
-
-	.category-btn.active .category-name {
-		color: #92400e;
-		font-weight: 500;
-	}
-
-	.category-count {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 1.5rem;
-		height: 1.5rem;
-		padding: 0 0.5rem;
-		background: #e5e7eb;
-		color: #6b7280;
-		border-radius: 9999px;
-		font-size: 0.75rem;
-		font-weight: 500;
-	}
-
-	.category-btn.active .category-count {
-		background: #d5ba7f;
-		color: white;
-	}
-</style>

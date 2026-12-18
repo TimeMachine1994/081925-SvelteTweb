@@ -4,17 +4,15 @@ MEMORIAL OWNERS ADMIN PAGE
 Manage users who own memorial pages
 -->
 <script lang="ts">
-	import AdminLayout from '$lib/components/admin/AdminLayout.svelte';
+	import AdminPage from '$lib/components/admin/AdminPage.svelte';
 	import DataGrid from '$lib/components/admin/DataGrid.svelte';
 	import FilterBuilder from '$lib/components/admin/FilterBuilder.svelte';
-	import { can } from '$lib/stores/adminUser';
 	import { goto } from '$app/navigation';
 	import { applyFilters, type FilterRule } from '$lib/utils/filter-utils';
 
 	let { data } = $props();
 
 	// State
-	let selectedUsers = $state<Set<string>>(new Set());
 	let showFilters = $state(false);
 	let activeFilters = $state<FilterRule[]>([]);
 
@@ -100,12 +98,12 @@ Manage users who own memorial pages
 	}
 </script>
 
-<AdminLayout
+<AdminPage
 	title="Memorial Owners"
 	subtitle="Manage users who created memorial pages"
 	actions={[
 		{
-			label: 'Filters',
+			label: showFilters ? 'Hide filters' : 'Filters',
 			icon: 'filter',
 			onclick: () => (showFilters = !showFilters)
 		}
@@ -128,38 +126,5 @@ Manage users who own memorial pages
 		</div>
 	{/if}
 
-	<DataGrid
-		{columns}
-		data={filteredUsers}
-		selectable={$can('user', 'update')}
-		bind:selectedMemorials={selectedUsers}
-		onRowClick={handleRowClick}
-		resourceType="user"
-	/>
-</AdminLayout>
-
-<style>
-	/* Clickable user name styling */
-	:global(.user-name-link) {
-		color: #d5ba7f;
-		text-decoration: none;
-		font-weight: 600;
-		cursor: pointer;
-		transition: all 0.2s ease;
-	}
-
-	:global(.user-name-link:hover) {
-		text-decoration: underline;
-		color: #c4a76e;
-	}
-
-	/* Enhanced row hover effect */
-	:global(.data-grid tbody tr) {
-		cursor: pointer;
-		transition: background-color 0.2s ease;
-	}
-
-	:global(.data-grid tbody tr:hover) {
-		background-color: #f7fafc;
-	}
-</style>
+	<DataGrid {columns} data={filteredUsers} onRowClick={handleRowClick} resourceType="user" />
+</AdminPage>

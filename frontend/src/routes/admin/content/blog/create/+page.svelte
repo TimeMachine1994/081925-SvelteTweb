@@ -1,6 +1,17 @@
 <script lang="ts">
-	import AdminLayout from '$lib/components/admin/AdminLayout.svelte';
-	import { goto } from '$app/navigation';
+	import AdminPage from '$lib/components/admin/AdminPage.svelte';
+	import {
+		AdminIcon,
+		Alert,
+		Button,
+		Card,
+		Field,
+		SectionHeader,
+		checkboxClass,
+		inputClass,
+		selectClass,
+		textareaClass
+	} from '$lib/components/admin/ui';
 	import { enhance } from '$app/forms';
 
 	let { data } = $props();
@@ -44,60 +55,55 @@
 
 	// Category options
 	const categories = [
-		{ value: 'memorial-planning', label: '💝 Memorial Planning' },
-		{ value: 'grief-support', label: '🤝 Grief Support' },
-		{ value: 'technology', label: '💻 Technology' },
-		{ value: 'funeral-industry', label: '🏥 Funeral Industry' },
-		{ value: 'livestreaming', label: '📹 Livestreaming' },
-		{ value: 'company-news', label: '📰 Company News' },
-		{ value: 'customer-stories', label: '⭐ Customer Stories' }
+		{ value: 'memorial-planning', label: 'Memorial Planning' },
+		{ value: 'grief-support', label: 'Grief Support' },
+		{ value: 'technology', label: 'Technology' },
+		{ value: 'funeral-industry', label: 'Funeral Industry' },
+		{ value: 'livestreaming', label: 'Livestreaming' },
+		{ value: 'company-news', label: 'Company News' },
+		{ value: 'customer-stories', label: 'Customer Stories' }
 	];
 
 	// Status options
 	const statuses = [
-		{ value: 'draft', label: '📝 Draft' },
-		{ value: 'published', label: '✅ Published' },
-		{ value: 'scheduled', label: '🕒 Scheduled' },
-		{ value: 'archived', label: '📦 Archived' }
+		{ value: 'draft', label: 'Draft' },
+		{ value: 'published', label: 'Published' },
+		{ value: 'scheduled', label: 'Scheduled' },
+		{ value: 'archived', label: 'Archived' }
 	];
 </script>
 
-<AdminLayout
+<AdminPage
 	title="Create Blog Post"
 	subtitle="Write a new article for the blog"
-	actions={[
-		{
-			label: 'Cancel',
-			icon: '✖️',
-			onclick: () => goto('/admin/content/blog')
-		}
-	]}
+	actions={[{ label: 'Cancel', icon: 'close', href: '/admin/content/blog' }]}
 >
-	<div class="create-blog-form">
+	<div class="mx-auto max-w-4xl">
 		{#if error}
-			<div class="error-banner">
-				<span class="error-icon">⚠️</span>
-				<span>{error}</span>
-			</div>
+			<Alert variant="danger" class="mb-6">{error}</Alert>
 		{/if}
 
-		<form method="POST" action="?/create" use:enhance={() => {
-			loading = true;
-			error = '';
-			return async ({ result, update }) => {
-				loading = false;
-				if (result.type === 'failure') {
-					error = result.data?.error || 'Failed to create blog post';
-				}
-				await update();
-			};
-		}}>
-			<div class="form-section">
-				<h3 class="section-title">Basic Information</h3>
+		<form
+			method="POST"
+			action="?/create"
+			use:enhance={() => {
+				loading = true;
+				error = '';
+				return async ({ result, update }) => {
+					loading = false;
+					if (result.type === 'failure') {
+						error = String(result.data?.error || 'Failed to create blog post');
+					}
+					await update();
+				};
+			}}
+		>
+			<Card class="mb-6 space-y-4">
+				<SectionHeader title="Basic Information" />
 
-				<div class="form-group">
-					<label for="title">Title *</label>
+				<Field label="Title" id="title" required>
 					<input
+						class={inputClass}
 						type="text"
 						id="title"
 						name="title"
@@ -106,23 +112,27 @@
 						required
 						placeholder="Enter blog post title"
 					/>
-				</div>
+				</Field>
 
-				<div class="form-group">
-					<label for="slug">URL Slug *</label>
+				<Field
+					label="URL Slug"
+					id="slug"
+					required
+					hint={`Preview: /blog/${formData.slug || 'your-slug-here'}`}
+				>
 					<input
+						class={inputClass}
 						type="text"
 						id="slug"
 						name="slug"
 						bind:value={formData.slug}
 						placeholder="auto-generated-from-title"
 					/>
-					<div class="field-hint">Preview: /blog/{formData.slug || 'your-slug-here'}</div>
-				</div>
+				</Field>
 
-				<div class="form-group">
-					<label for="excerpt">Excerpt *</label>
+				<Field label="Excerpt" id="excerpt" required>
 					<textarea
+						class={textareaClass}
 						id="excerpt"
 						name="excerpt"
 						bind:value={formData.excerpt}
@@ -130,11 +140,16 @@
 						rows="3"
 						placeholder="Brief summary (150-200 characters recommended)"
 					></textarea>
-				</div>
+				</Field>
 
-				<div class="form-group">
-					<label for="content">Content (Markdown) *</label>
+				<Field
+					label="Content (Markdown)"
+					id="content"
+					required
+					hint="Markdown supported: **bold**, *italic*, [links](url), # headings, etc."
+				>
 					<textarea
+						class={textareaClass}
 						id="content"
 						name="content"
 						bind:value={formData.content}
@@ -142,356 +157,189 @@
 						rows="15"
 						placeholder="Write your blog post content in Markdown format..."
 					></textarea>
-					<div class="field-hint">
-						Markdown supported: **bold**, *italic*, [links](url), # headings, etc.
-					</div>
-				</div>
+				</Field>
 
-				<div class="form-row">
-					<div class="form-group">
-						<label for="category">Category *</label>
-						<select id="category" name="category" bind:value={formData.category} required>
-							{#each categories as cat}
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+					<Field label="Category" id="category" required>
+						<select
+							class={selectClass}
+							id="category"
+							name="category"
+							bind:value={formData.category}
+							required
+						>
+							{#each categories as cat (cat.value)}
 								<option value={cat.value}>{cat.label}</option>
 							{/each}
 						</select>
-					</div>
+					</Field>
 
-					<div class="form-group">
-						<label for="status">Status *</label>
-						<select id="status" name="status" bind:value={formData.status} required>
-							{#each statuses as status}
+					<Field label="Status" id="status" required>
+						<select
+							class={selectClass}
+							id="status"
+							name="status"
+							bind:value={formData.status}
+							required
+						>
+							{#each statuses as status (status.value)}
 								<option value={status.value}>{status.label}</option>
 							{/each}
 						</select>
-					</div>
+					</Field>
 				</div>
 
-				<div class="form-group">
-					<label for="tags">Tags</label>
+				<Field label="Tags" id="tags" hint="Separate multiple tags with commas">
 					<input
+						class={inputClass}
 						type="text"
 						id="tags"
 						name="tags"
 						bind:value={formData.tags}
 						placeholder="memorial, livestreaming, grief (comma-separated)"
 					/>
-					<div class="field-hint">Separate multiple tags with commas</div>
-				</div>
+				</Field>
 
-				<div class="form-group checkbox">
-					<label>
-						<input type="checkbox" name="featured" value="true" bind:checked={formData.featured} />
-						<span>Feature this post on homepage</span>
-					</label>
-				</div>
-			</div>
+				<label class="inline-flex items-center gap-2 text-sm text-slate-700">
+					<input
+						type="checkbox"
+						class={checkboxClass}
+						name="featured"
+						value="true"
+						bind:checked={formData.featured}
+					/>
+					<span>Feature this post on homepage</span>
+				</label>
+			</Card>
 
-			<div class="form-section">
-				<h3 class="section-title">Author Information</h3>
+			<Card class="mb-6 space-y-4">
+				<SectionHeader title="Author Information" />
 
-				<div class="form-row">
-					<div class="form-group">
-						<label for="authorName">Author Name *</label>
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+					<Field label="Author Name" id="authorName" required>
 						<input
+							class={inputClass}
 							type="text"
 							id="authorName"
 							name="authorName"
 							bind:value={formData.authorName}
 							required
 						/>
-					</div>
+					</Field>
 
-					<div class="form-group">
-						<label for="authorEmail">Author Email *</label>
+					<Field label="Author Email" id="authorEmail" required>
 						<input
+							class={inputClass}
 							type="email"
 							id="authorEmail"
 							name="authorEmail"
 							bind:value={formData.authorEmail}
 							required
 						/>
-					</div>
+					</Field>
 				</div>
 
-				<div class="form-group">
-					<label for="authorBio">Author Bio</label>
+				<Field label="Author Bio" id="authorBio">
 					<textarea
+						class={textareaClass}
 						id="authorBio"
 						name="authorBio"
 						bind:value={formData.authorBio}
 						rows="2"
 						placeholder="Brief author biography"
 					></textarea>
-				</div>
-			</div>
+				</Field>
+			</Card>
 
-			<div class="form-section">
-				<h3 class="section-title">Featured Image</h3>
+			<Card class="mb-6 space-y-4">
+				<SectionHeader title="Featured Image" />
 
-				<div class="form-group">
-					<label for="featuredImage">Image URL</label>
+				<Field
+					label="Image URL"
+					id="featuredImage"
+					hint="Upload images to Firebase Storage or use external URL"
+				>
 					<input
+						class={inputClass}
 						type="url"
 						id="featuredImage"
 						name="featuredImage"
 						bind:value={formData.featuredImage}
 						placeholder="https://example.com/image.jpg"
 					/>
-					<div class="field-hint">Upload images to Firebase Storage or use external URL</div>
-				</div>
+				</Field>
 
-				<div class="form-group">
-					<label for="featuredImageAlt">Alt Text</label>
+				<Field label="Alt Text" id="featuredImageAlt">
 					<input
+						class={inputClass}
 						type="text"
 						id="featuredImageAlt"
 						name="featuredImageAlt"
 						bind:value={formData.featuredImageAlt}
 						placeholder="Describe the image for accessibility"
 					/>
-				</div>
-			</div>
+				</Field>
+			</Card>
 
-			<button type="button" class="toggle-advanced" onclick={() => (showAdvanced = !showAdvanced)}>
-				{showAdvanced ? '▼' : '▶'} SEO Settings (Optional)
+			<button
+				type="button"
+				class="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+				aria-expanded={showAdvanced}
+				onclick={() => (showAdvanced = !showAdvanced)}
+			>
+				<AdminIcon name={showAdvanced ? 'chevron-down' : 'chevron-right'} size={16} />
+				SEO Settings (Optional)
 			</button>
 
 			{#if showAdvanced}
-				<div class="form-section">
-					<h3 class="section-title">SEO Metadata</h3>
+				<Card class="mb-6 space-y-4">
+					<SectionHeader title="SEO Metadata" />
 
-					<div class="form-group">
-						<label for="metaTitle">Meta Title</label>
+					<Field label="Meta Title" id="metaTitle" hint="60 characters max for best display">
 						<input
+							class={inputClass}
 							type="text"
 							id="metaTitle"
 							name="metaTitle"
 							bind:value={formData.metaTitle}
 							placeholder="Leave blank to use post title"
 						/>
-						<div class="field-hint">60 characters max for best display</div>
-					</div>
+					</Field>
 
-					<div class="form-group">
-						<label for="metaDescription">Meta Description</label>
+					<Field
+						label="Meta Description"
+						id="metaDescription"
+						hint="160 characters max for best display"
+					>
 						<textarea
+							class={textareaClass}
 							id="metaDescription"
 							name="metaDescription"
 							bind:value={formData.metaDescription}
 							rows="2"
 							placeholder="Leave blank to use excerpt"
 						></textarea>
-						<div class="field-hint">160 characters max for best display</div>
-					</div>
+					</Field>
 
-					<div class="form-group">
-						<label for="keywords">SEO Keywords</label>
+					<Field label="SEO Keywords" id="keywords">
 						<input
+							class={inputClass}
 							type="text"
 							id="keywords"
 							name="keywords"
 							bind:value={formData.keywords}
 							placeholder="memorial planning, livestream service (comma-separated)"
 						/>
-					</div>
-				</div>
+					</Field>
+				</Card>
 			{/if}
 
-			<div class="form-actions">
-				<button type="button" class="btn-secondary" onclick={() => goto('/admin/content/blog')}>
-					Cancel
-				</button>
-				<button type="submit" class="btn-primary" disabled={loading}>
+			<div class="flex flex-wrap justify-end gap-3">
+				<Button href="/admin/content/blog" class="min-h-11 sm:min-h-0">Cancel</Button>
+				<Button type="submit" variant="primary" icon="add" {loading} class="min-h-11 sm:min-h-0">
 					{loading ? 'Creating...' : 'Create Blog Post'}
-				</button>
+				</Button>
 			</div>
 		</form>
 	</div>
-</AdminLayout>
-
-<style>
-	.create-blog-form {
-		max-width: 1000px;
-		margin: 0 auto;
-	}
-
-	.error-banner {
-		background: #fee;
-		border: 1px solid #fcc;
-		color: #c33;
-		padding: 1rem;
-		border-radius: 8px;
-		margin-bottom: 1.5rem;
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.error-icon {
-		font-size: 1.25rem;
-	}
-
-	.form-section {
-		background: white;
-		border-radius: 8px;
-		padding: 1.5rem;
-		margin-bottom: 1.5rem;
-		border: 1px solid #e5e7eb;
-	}
-
-	.section-title {
-		font-size: 1.125rem;
-		font-weight: 600;
-		color: #1f2937;
-		margin: 0 0 1.5rem 0;
-		padding-bottom: 0.75rem;
-		border-bottom: 1px solid #e5e7eb;
-	}
-
-	.form-group {
-		margin-bottom: 1.25rem;
-	}
-
-	.form-group:last-child {
-		margin-bottom: 0;
-	}
-
-	.form-group label {
-		display: block;
-		font-weight: 500;
-		color: #374151;
-		margin-bottom: 0.5rem;
-		font-size: 0.875rem;
-	}
-
-	.form-group input[type='text'],
-	.form-group input[type='email'],
-	.form-group input[type='url'],
-	.form-group select,
-	.form-group textarea {
-		width: 100%;
-		padding: 0.625rem;
-		border: 1px solid #d1d5db;
-		border-radius: 6px;
-		font-size: 0.875rem;
-		transition: all 0.15s;
-	}
-
-	.form-group input:focus,
-	.form-group select:focus,
-	.form-group textarea:focus {
-		outline: none;
-		border-color: #3b82f6;
-		box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-	}
-
-	.form-group textarea {
-		resize: vertical;
-		font-family: 'Courier New', monospace;
-	}
-
-	.form-row {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 1rem;
-	}
-
-	.field-hint {
-		font-size: 0.75rem;
-		color: #6b7280;
-		margin-top: 0.25rem;
-	}
-
-	.form-group.checkbox label {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		cursor: pointer;
-	}
-
-	.form-group.checkbox input[type='checkbox'] {
-		width: auto;
-		cursor: pointer;
-	}
-
-	.toggle-advanced {
-		background: #f3f4f6;
-		border: 1px solid #d1d5db;
-		padding: 0.75rem 1rem;
-		border-radius: 6px;
-		cursor: pointer;
-		width: 100%;
-		text-align: left;
-		font-weight: 500;
-		color: #374151;
-		margin-bottom: 1.5rem;
-		transition: all 0.15s;
-	}
-
-	.toggle-advanced:hover {
-		background: #e5e7eb;
-	}
-
-	.form-actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: 1rem;
-		padding-top: 1.5rem;
-		border-top: 1px solid #e5e7eb;
-	}
-
-	.btn-primary,
-	.btn-secondary {
-		padding: 0.625rem 1.5rem;
-		border-radius: 6px;
-		font-weight: 500;
-		cursor: pointer;
-		transition: all 0.15s;
-		border: none;
-		font-size: 0.875rem;
-	}
-
-	.btn-primary {
-		background: #d5ba7f;
-		color: white;
-	}
-
-	.btn-primary:hover:not(:disabled) {
-		background: #c4a86e;
-	}
-
-	.btn-primary:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
-	.btn-secondary {
-		background: white;
-		color: #374151;
-		border: 1px solid #d1d5db;
-	}
-
-	.btn-secondary:hover {
-		background: #f3f4f6;
-	}
-
-	@media (max-width: 768px) {
-		.form-row {
-			grid-template-columns: 1fr;
-		}
-
-		.form-section {
-			padding: 1rem;
-		}
-
-		.form-actions {
-			flex-direction: column;
-		}
-
-		.btn-primary,
-		.btn-secondary {
-			width: 100%;
-		}
-	}
-</style>
+</AdminPage>

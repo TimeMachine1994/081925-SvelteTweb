@@ -6,7 +6,7 @@ generated, printable QR code. No third-party QR API is used — codes are
 rendered client-side and downloadable as print-quality PNG/SVG.
 -->
 <script lang="ts">
-	import { Card, SectionHeader, CopyButton, QrCodePanel, Button } from './ui';
+	import { AdminIcon, Card, SectionHeader, CopyButton, QrCodePanel, Button } from './ui';
 	import { memorialPublicUrl } from '$lib/utils/memorial-url';
 
 	let {
@@ -46,7 +46,7 @@ rendered client-side and downloadable as print-quality PNG/SVG.
 	<SectionHeader title="Share This Memorial" icon="share" />
 
 	{#if !publicUrl}
-		<p class="text-sm italic text-slate-500">
+		<p class="text-sm text-slate-500 italic">
 			No public URL yet — set a slug in Settings to enable sharing.
 		</p>
 	{:else}
@@ -56,23 +56,10 @@ rendered client-side and downloadable as print-quality PNG/SVG.
 					href={publicUrl}
 					target="_blank"
 					rel="noopener noreferrer"
-					class="inline-flex items-center gap-1.5 break-all text-sm font-medium text-sky-700 hover:underline"
+					class="inline-flex items-center gap-1.5 text-sm font-medium break-all text-sky-700 hover:underline"
 				>
 					{publicUrl}
-					<span class="shrink-0 text-slate-400"
-						><svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="14"
-							height="14"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline
-								points="15 3 21 3 21 9"
-							/><line x1="10" y1="14" x2="21" y2="3" /></svg
-						></span
-					>
+					<span class="shrink-0 text-slate-400"><AdminIcon name="external" size={14} /></span>
 				</a>
 
 				<div class="mt-3 flex flex-wrap gap-2">
@@ -87,7 +74,7 @@ rendered client-side and downloadable as print-quality PNG/SVG.
 							variant="secondary"
 							icon="share"
 							onclick={nativeShare}
-							class="min-h-11 w-full sm:w-auto sm:min-h-0"
+							class="min-h-11 w-full sm:min-h-0 sm:w-auto"
 						>
 							Share…
 						</Button>
@@ -96,11 +83,7 @@ rendered client-side and downloadable as print-quality PNG/SVG.
 			</div>
 
 			<div class="shrink-0 self-center sm:self-start">
-				<QrCodePanel
-					value={publicUrl}
-					filenameBase={`memorial-qr-${fullSlug}`}
-					size={140}
-				/>
+				<QrCodePanel value={publicUrl} filenameBase={`memorial-qr-${fullSlug}`} size={140} />
 			</div>
 		</div>
 	{/if}

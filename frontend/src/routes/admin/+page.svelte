@@ -3,7 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { invalidate, goto } from '$app/navigation';
 	import { memorialRowHref, memorialAdminHref } from '$lib/admin/contact';
-	import AdminLayout from '$lib/components/admin/AdminLayout.svelte';
+	import AdminPage from '$lib/components/admin/AdminPage.svelte';
 	import {
 		StatCard,
 		Card,
@@ -16,10 +16,9 @@
 		AdminIcon,
 		Disclosure
 	} from '$lib/components/admin/ui';
-	import { initAdminUser } from '$lib/stores/adminUser';
+	import { page } from '$app/stores';
 	import { adminToast } from '$lib/stores/adminToast';
 	import { createLogger } from '$lib/admin/logger';
-	import { memorialPublicUrl } from '$lib/utils/memorial-url';
 	import { BUSINESS_TIMEZONE } from '$lib/utils/scheduleTime';
 
 	const log = createLogger('DashboardPage');
@@ -31,15 +30,10 @@
 	let archiveForm: HTMLFormElement | undefined = $state();
 
 	onMount(() => {
-		if (data.adminUser) {
-			initAdminUser({
-				uid: data.adminUser.uid,
-				email: data.adminUser.email ?? '',
-				adminRole: data.adminUser.adminRole || 'super_admin'
-			});
-		}
 		log.info('Dashboard mounted');
 	});
+
+	const forbidden = $derived($page.url.searchParams.get('error') === 'forbidden');
 
 	// Poll for on-air/starting-soon changes every ~45s (Doherty Threshold —
 	// fast enough to feel live without hammering Firestore).
@@ -126,7 +120,15 @@
 	}
 </script>
 
-<AdminLayout title="Admin Dashboard" subtitle="What needs you today">
+<AdminPage title="Dashboard" subtitle="What needs you today">
+	{#if forbidden}
+		<div class="mb-6">
+			<Alert variant="warning" title="Access denied">
+				You don't have permission to view that page.
+			</Alert>
+		</div>
+	{/if}
+
 	{#await data.dashboard}
 		<!-- Skeleton placeholders while the streamed data resolves -->
 		<div class="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -161,7 +163,9 @@
 								<div class="flex items-center gap-2">
 									{#if stream.isLiveNow}
 										<span class="relative flex h-2.5 w-2.5">
-											<span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75"></span>
+											<span
+												class="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75"
+											></span>
 											<span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-600"></span>
 										</span>
 										<span class="text-sm font-bold text-red-700">LIVE NOW</span>
@@ -214,7 +218,7 @@
 				<div class="flex flex-col gap-4">
 					{#each groupByDay(d.next7Days) as group (group.label)}
 						<div>
-							<h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+							<h3 class="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
 								{group.label}
 							</h3>
 							<div class="flex flex-col gap-2">
@@ -258,7 +262,11 @@
 		<!-- Needs Setup Before Showtime -->
 		{#if d.needsSetup.noStartTime.length > 0 || d.needsSetup.videoNotReady.length > 0 || d.needsSetup.missingStreamEntirely.length > 0}
 			<Card class="mb-6 border-2 border-amber-200">
-				<SectionHeader title="Needs Setup Before Showtime" icon="incomplete" countVariant="warning" />
+				<SectionHeader
+					title="Needs Setup Before Showtime"
+					icon="incomplete"
+					countVariant="warning"
+				/>
 				<div class="flex flex-col gap-4">
 					{#if d.needsSetup.noStartTime.length > 0}
 						<div>
@@ -278,7 +286,9 @@
 					{/if}
 					{#if d.needsSetup.videoNotReady.length > 0}
 						<div>
-							<h3 class="mb-2 text-sm font-semibold text-slate-700">Premiere video not processed yet</h3>
+							<h3 class="mb-2 text-sm font-semibold text-slate-700">
+								Premiere video not processed yet
+							</h3>
 							<div class="flex flex-col gap-2">
 								{#each d.needsSetup.videoNotReady as stream (stream.id)}
 									<a
@@ -294,7 +304,9 @@
 					{/if}
 					{#if d.needsSetup.missingStreamEntirely.length > 0}
 						<div>
-							<h3 class="mb-2 text-sm font-semibold text-slate-700">Has a service date but no livestream</h3>
+							<h3 class="mb-2 text-sm font-semibold text-slate-700">
+								Has a service date but no livestream
+							</h3>
 							<div class="flex flex-col gap-2">
 								{#each d.needsSetup.missingStreamEntirely as memorial (memorial.id)}
 									<a
@@ -307,10 +319,9 @@
 							</div>
 						</div>
 					{/if}
-					<p class="text-xs italic text-slate-500">
-						Note: "missing livestream" detection only covers the 50 most-recently-created
-						memorials — service dates aren't stored in a way that can be searched across every
-						memorial yet.
+					<p class="text-xs text-slate-500 italic">
+						Note: "missing livestream" detection only covers the 50 most-recently-created memorials
+						— service dates aren't stored in a way that can be searched across every memorial yet.
 					</p>
 				</div>
 			</Card>
@@ -325,7 +336,12 @@
 				variant="info"
 				href="/admin/services/memorials"
 			/>
-			<StatCard label="Incomplete" value={d.stats.incompleteMemorials} icon="incomplete" variant="warning" />
+			<StatCard
+				label="Incomplete"
+				value={d.stats.incompleteMemorials}
+				icon="incomplete"
+				variant="warning"
+			/>
 			<StatCard label="Unpaid" value={d.stats.unpaidMemorials} icon="payment" variant="danger" />
 			<StatCard
 				label="Total Users"
@@ -363,11 +379,14 @@
 									class="min-w-0 flex-1 hover:underline"
 								>
 									<div class="font-semibold text-slate-800">{memorial.lovedOneName}</div>
-									<div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+									<div
+										class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500"
+									>
 										<span class="inline-flex items-center gap-1">
 											<AdminIcon name="user" size={13} />
-											{memorial.ownerName ? `${memorial.ownerName} · ` : ''}{memorial.creatorEmail ||
-												'No owner'}
+											{memorial.ownerName
+												? `${memorial.ownerName} · `
+												: ''}{memorial.creatorEmail || 'No owner'}
 										</span>
 										<span>{memorial.phoneDisplay}</span>
 										<span class="inline-flex items-center gap-1">
@@ -415,7 +434,9 @@
 					<div class="hidden overflow-x-auto sm:block">
 						<table class="w-full text-sm">
 							<thead>
-								<tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+								<tr
+									class="border-b border-slate-200 text-left text-xs tracking-wide text-slate-500 uppercase"
+								>
 									<th class="px-3 py-2 font-semibold">Name</th>
 									<th class="px-3 py-2 font-semibold">Owner</th>
 									<th class="px-3 py-2 font-semibold">Created</th>
@@ -441,7 +462,9 @@
 											</a>
 										</td>
 										<td class="px-3 py-2.5 text-slate-600">
-											{#if memorial.ownerName}<div class="font-medium">{memorial.ownerName}</div>{/if}
+											{#if memorial.ownerName}<div class="font-medium">
+													{memorial.ownerName}
+												</div>{/if}
 											<div>{memorial.creatorEmail || '—'}</div>
 											<div class="text-xs text-slate-500">{memorial.phoneDisplay}</div>
 										</td>
@@ -542,7 +565,7 @@
 	>
 		<input type="hidden" name="memorialId" value={confirmMemorial?.id ?? ''} />
 	</form>
-</AdminLayout>
+</AdminPage>
 
 <ConfirmDialog
 	open={!!confirmMemorial}

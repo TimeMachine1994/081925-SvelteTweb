@@ -2,12 +2,15 @@
 	import { onMount } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import BasicInfoEditor from '$lib/components/admin/BasicInfoEditor.svelte';
+	import ShareMemorialCard from '$lib/components/admin/ShareMemorialCard.svelte';
 	import { Card, SectionHeader, ReadinessChecklist, Disclosure } from '$lib/components/admin/ui';
 
 	let { data } = $props();
-	const { memorial, streams, followerCount } = data;
+	const memorial = $derived(data.memorial);
+	const streams = $derived(data.streams);
+	const followerCount = $derived(data.followerCount);
 
-	const basePath = `/admin/services/memorials/${memorial.id}`;
+	const basePath = $derived(`/admin/services/memorials/${memorial.id}`);
 
 	function formatDate(isoString: string | null) {
 		if (!isoString) return 'N/A';
@@ -23,6 +26,8 @@
 		}
 	});
 </script>
+
+<ShareMemorialCard fullSlug={memorial.fullSlug} lovedOneName={memorial.lovedOneName} />
 
 <ReadinessChecklist {memorial} {streams} {basePath} />
 
@@ -44,9 +49,21 @@
 
 <Disclosure title="Technical details">
 	<dl class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-		<div><dt class="inline font-semibold text-slate-600">ID:</dt> <dd class="inline">{memorial.id}</dd></div>
-		<div><dt class="inline font-semibold text-slate-600">Slug:</dt> <dd class="inline">{memorial.fullSlug}</dd></div>
-		<div><dt class="inline font-semibold text-slate-600">Created:</dt> <dd class="inline">{formatDate(memorial.createdAt)}</dd></div>
-		<div><dt class="inline font-semibold text-slate-600">Updated:</dt> <dd class="inline">{formatDate(memorial.updatedAt)}</dd></div>
+		<div>
+			<dt class="inline font-semibold text-slate-600">ID:</dt>
+			<dd class="inline">{memorial.id}</dd>
+		</div>
+		<div>
+			<dt class="inline font-semibold text-slate-600">Slug:</dt>
+			<dd class="inline">{memorial.fullSlug}</dd>
+		</div>
+		<div>
+			<dt class="inline font-semibold text-slate-600">Created:</dt>
+			<dd class="inline">{formatDate(memorial.createdAt)}</dd>
+		</div>
+		<div>
+			<dt class="inline font-semibold text-slate-600">Updated:</dt>
+			<dd class="inline">{formatDate(memorial.updatedAt)}</dd>
+		</div>
 	</dl>
 </Disclosure>

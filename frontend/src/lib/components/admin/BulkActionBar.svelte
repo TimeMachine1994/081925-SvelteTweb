@@ -1,10 +1,15 @@
 <!--
 BULK ACTION BAR
 
-Toolbar for performing actions on multiple selected items
+Toolbar for performing actions on multiple selected items. Only lists
+actions that are actually implemented (bulk-actions API / page handlers,
+plus "Export CSV", which DataGrid handles client-side).
 Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 -->
 <script lang="ts">
+	import Button from './ui/Button.svelte';
+	import type { IconKey } from '$lib/admin/icons';
+
 	let {
 		selectedCount,
 		resourceType,
@@ -17,202 +22,67 @@ Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 		onClear: () => void;
 	} = $props();
 
+	type BulkAction = {
+		id: string;
+		label: string;
+		icon: IconKey;
+		variant: 'primary' | 'secondary' | 'danger';
+	};
+
+	const exportAction: BulkAction = {
+		id: 'export',
+		label: 'Export CSV',
+		icon: 'download',
+		variant: 'secondary'
+	};
+
 	// Define actions based on resource type
-	const actions = $derived.by(() => {
+	const actions = $derived.by((): BulkAction[] => {
 		switch (resourceType) {
 			case 'memorial':
 				return [
-					{ id: 'markPaid', label: 'Mark Paid', icon: '✅', variant: 'primary' },
-					{ id: 'makePublic', label: 'Make Public', icon: '🌐', variant: 'secondary' },
-					{ id: 'makePrivate', label: 'Make Private', icon: '🔒', variant: 'secondary' },
-					{ id: 'export', label: 'Export CSV', icon: '📥', variant: 'secondary' },
-					{ id: 'delete', label: 'Delete', icon: '🗑️', variant: 'danger' }
+					{ id: 'markPaid', label: 'Mark Paid', icon: 'payment', variant: 'primary' },
+					{ id: 'markUnpaid', label: 'Mark Unpaid', icon: 'payment', variant: 'secondary' },
+					{ id: 'makePublic', label: 'Make Public', icon: 'public', variant: 'secondary' },
+					{ id: 'makePrivate', label: 'Make Private', icon: 'private', variant: 'secondary' },
+					exportAction,
+					{ id: 'delete', label: 'Delete', icon: 'delete', variant: 'danger' }
 				];
 
-			case 'stream':
+			case 'blog_post':
 				return [
-					{ id: 'makeVisible', label: 'Make Visible', icon: '👁️', variant: 'primary' },
-					{ id: 'makeInvisible', label: 'Hide', icon: '🚫', variant: 'secondary' },
-					{ id: 'delete', label: 'Delete', icon: '🗑️', variant: 'danger' }
-				];
-
-			case 'user':
-				return [
-					{ id: 'sendEmail', label: 'Email Users', icon: '📧', variant: 'primary' },
-					{ id: 'export', label: 'Export CSV', icon: '📥', variant: 'secondary' },
-					{ id: 'suspend', label: 'Suspend', icon: '🚫', variant: 'danger' }
-				];
-
-			case 'funeral_director':
-				return [
-					{ id: 'sendEmail', label: 'Email', icon: '📧', variant: 'primary' },
-					{ id: 'export', label: 'Export CSV', icon: '📥', variant: 'secondary' },
-					{ id: 'suspend', label: 'Suspend', icon: '🚫', variant: 'danger' }
-				];
-
-			case 'encoder':
-				return [
-					{ id: 'markAvailable', label: 'Mark Available', icon: '✅', variant: 'primary' },
-					{ id: 'markMaintenance', label: 'Maintenance', icon: '🔧', variant: 'secondary' },
-					{ id: 'export', label: 'Export CSV', icon: '📥', variant: 'secondary' },
-					{ id: 'delete', label: 'Delete', icon: '🗑️', variant: 'danger' }
-				];
-
-			case 'deleted_item':
-				return [
-					{ id: 'restore', label: 'Restore', icon: '🔄', variant: 'primary' },
-					{ id: 'permanent_delete', label: 'Delete Permanently', icon: '🗑️', variant: 'danger' }
+					{ id: 'publish', label: 'Publish', icon: 'complete', variant: 'primary' },
+					{ id: 'draft', label: 'Move to Draft', icon: 'edit', variant: 'secondary' },
+					exportAction,
+					{ id: 'delete', label: 'Delete', icon: 'delete', variant: 'danger' }
 				];
 
 			default:
-				return [
-					{ id: 'export', label: 'Export', icon: '📥', variant: 'secondary' },
-					{ id: 'delete', label: 'Delete', icon: '🗑️', variant: 'danger' }
-				];
+				return [exportAction];
 		}
 	});
 </script>
 
-<div class="bulk-action-bar">
-	<div class="selection-info">
-		<span class="count">{selectedCount} selected</span>
-		<button class="clear-btn" onclick={onClear}>Clear</button>
+<div
+	class="flex flex-wrap items-center justify-between gap-3 border-b border-sky-200 bg-sky-50 px-4 py-3"
+	role="toolbar"
+	aria-label="Bulk actions"
+>
+	<div class="flex items-center gap-3 text-sm">
+		<span class="font-semibold text-sky-900">{selectedCount} selected</span>
+		<Button size="sm" variant="ghost" onclick={onClear}>Clear</Button>
 	</div>
 
-	<div class="actions">
-		{#each actions as action}
-			<button
-				class="action-btn"
-				class:primary={action.variant === 'primary'}
-				class:danger={action.variant === 'danger'}
+	<div class="flex flex-wrap gap-2">
+		{#each actions as action (action.id)}
+			<Button
+				size="sm"
+				variant={action.variant}
+				icon={action.icon}
 				onclick={() => onAction(action.id)}
 			>
-				<span class="icon">{action.icon}</span>
-				<span class="label">{action.label}</span>
-			</button>
+				{action.label}
+			</Button>
 		{/each}
 	</div>
 </div>
-
-<style>
-	.bulk-action-bar {
-		background: #ebf8ff;
-		border: 1px solid #90cdf4;
-		border-radius: 0.5rem;
-		padding: 1rem 1.5rem;
-		margin-bottom: 1rem;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 1rem;
-		animation: slideDown 0.2s ease-out;
-	}
-
-	@keyframes slideDown {
-		from {
-			opacity: 0;
-			transform: translateY(-10px);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0);
-		}
-	}
-
-	.selection-info {
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-	}
-
-	.count {
-		font-size: 0.875rem;
-		font-weight: 600;
-		color: #2c5282;
-	}
-
-	.clear-btn {
-		background: none;
-		border: none;
-		color: #3182ce;
-		font-size: 0.8125rem;
-		cursor: pointer;
-		text-decoration: underline;
-		padding: 0;
-	}
-
-	.clear-btn:hover {
-		color: #2c5282;
-	}
-
-	.actions {
-		display: flex;
-		gap: 0.75rem;
-		flex-wrap: wrap;
-	}
-
-	.action-btn {
-		padding: 0.5rem 1rem;
-		border: 1px solid #cbd5e0;
-		border-radius: 0.375rem;
-		background: white;
-		color: #4a5568;
-		font-size: 0.8125rem;
-		font-weight: 500;
-		cursor: pointer;
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		transition: all 0.2s;
-	}
-
-	.action-btn:hover {
-		background: #f7fafc;
-		border-color: #a0aec0;
-	}
-
-	.action-btn.primary {
-		background: #3182ce;
-		color: white;
-		border-color: #3182ce;
-	}
-
-	.action-btn.primary:hover {
-		background: #2c5282;
-	}
-
-	.action-btn.danger {
-		background: #e53e3e;
-		color: white;
-		border-color: #e53e3e;
-	}
-
-	.action-btn.danger:hover {
-		background: #c53030;
-	}
-
-	.action-btn .icon {
-		font-size: 1rem;
-	}
-
-	.action-btn .label {
-		white-space: nowrap;
-	}
-
-	/* Mobile responsive */
-	@media (max-width: 768px) {
-		.bulk-action-bar {
-			flex-direction: column;
-			align-items: flex-start;
-		}
-
-		.actions {
-			width: 100%;
-		}
-
-		.action-btn {
-			flex: 1;
-			justify-content: center;
-		}
-	}
-</style>

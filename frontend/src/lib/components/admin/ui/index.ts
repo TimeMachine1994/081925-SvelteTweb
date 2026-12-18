@@ -19,3 +19,6 @@ export { default as QrCodePanel } from './QrCodePanel.svelte';
 export { default as SectionNav } from './SectionNav.svelte';
 export { default as Disclosure } from './Disclosure.svelte';
 export { default as ReadinessChecklist } from './ReadinessChecklist.svelte';
+export { default as Modal } from './Modal.svelte';
+export { default as Field } from './Field.svelte';
+export * from './formStyles';

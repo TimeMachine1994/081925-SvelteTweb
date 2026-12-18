@@ -1,6 +1,13 @@
 <script lang="ts">
-	import AdminLayout from '$lib/components/admin/AdminLayout.svelte';
-	import { StatCard, Card, SectionHeader, EmptyState, Alert, Badge } from '$lib/components/admin/ui';
+	import AdminPage from '$lib/components/admin/AdminPage.svelte';
+	import {
+		StatCard,
+		Card,
+		SectionHeader,
+		EmptyState,
+		Alert,
+		Badge
+	} from '$lib/components/admin/ui';
 
 	let { data } = $props();
 
@@ -30,7 +37,7 @@
 	];
 </script>
 
-<AdminLayout title="Streams" subtitle="Monitor livestreams across all memorials">
+<AdminPage title="Streams" subtitle="Monitor livestreams across all memorials">
 	{#if data.error}
 		<div class="mb-6">
 			<Alert variant="danger" title="Failed to load streams">{data.error}</Alert>
@@ -64,12 +71,18 @@
 		</SectionHeader>
 
 		{#if data.streams.length === 0}
-			<EmptyState icon="streams" title="No streams found" description="No streams match the current filter." />
+			<EmptyState
+				icon="streams"
+				title="No streams found"
+				description="No streams match the current filter."
+			/>
 		{:else}
 			<div class="overflow-x-auto">
 				<table class="w-full text-sm">
 					<thead>
-						<tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+						<tr
+							class="border-b border-slate-200 text-left text-xs tracking-wide text-slate-500 uppercase"
+						>
 							<th class="px-3 py-2 font-semibold">Title</th>
 							<th class="px-3 py-2 font-semibold">Status</th>
 							<th class="px-3 py-2 font-semibold">Visibility</th>
@@ -107,4 +120,4 @@
 			</div>
 		{/if}
 	</Card>
-</AdminLayout>
+</AdminPage>

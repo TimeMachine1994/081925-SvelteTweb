@@ -9,6 +9,18 @@ Modal overlay showing full email audit log details:
 - Resend and copy actions
 -->
 <script lang="ts">
+	import {
+		AdminIcon,
+		Alert,
+		Badge,
+		Button,
+		CopyButton,
+		Field,
+		Modal,
+		Spinner,
+		inputClass
+	} from './ui';
+
 	let {
 		log = null,
 		loading = false,
@@ -26,7 +38,6 @@ Modal overlay showing full email audit log details:
 	let resendResult = $state<{ success: boolean; message: string } | null>(null);
 	let showResendConfirm = $state(false);
 	let overrideEmail = $state('');
-	let copied = $state(false);
 
 	// Email type display map
 	const typeLabels: Record<string, string> = {
@@ -47,11 +58,12 @@ Modal overlay showing full email audit log details:
 		invoice_receipt: 'Invoice Receipt'
 	};
 
-	const statusStyles: Record<string, { label: string; color: string; bg: string }> = {
-		sent: { label: '✅ Sent', color: '#38a169', bg: '#f0fff4' },
-		failed: { label: '❌ Failed', color: '#e53e3e', bg: '#fff5f5' },
-		mocked: { label: '🔶 Mocked (Dev)', color: '#d69e2e', bg: '#fffff0' }
-	};
+	const statusStyles: Record<string, { label: string; variant: 'success' | 'danger' | 'warning' }> =
+		{
+			sent: { label: 'Sent', variant: 'success' },
+			failed: { label: 'Failed', variant: 'danger' },
+			mocked: { label: 'Mocked (Dev)', variant: 'warning' }
+		};
 
 	function formatDate(iso: string): string {
 		if (!iso) return '-';
@@ -64,25 +76,6 @@ Modal overlay showing full email audit log details:
 			minute: '2-digit',
 			second: '2-digit'
 		});
-	}
-
-	async function copyJson() {
-		if (!log?.templateData) return;
-		try {
-			await navigator.clipboard.writeText(JSON.stringify(log.templateData, null, 2));
-			copied = true;
-			setTimeout(() => (copied = false), 2000);
-		} catch {
-			// Fallback
-			const textarea = document.createElement('textarea');
-			textarea.value = JSON.stringify(log.templateData, null, 2);
-			document.body.appendChild(textarea);
-			textarea.select();
-			document.execCommand('copy');
-			document.body.removeChild(textarea);
-			copied = true;
-			setTimeout(() => (copied = false), 2000);
-		}
 	}
 
 	async function handleResend() {
@@ -110,535 +103,174 @@ Modal overlay showing full email audit log details:
 			resending = false;
 		}
 	}
-
-	function handleBackdropClick(e: MouseEvent) {
-		if (e.target === e.currentTarget) {
-			onClose();
-		}
-	}
-
-	function handleKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape') onClose();
-	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+{#snippet row(label: string, value: string | null | undefined, mono = false)}
+	<div class="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+		<dt class="w-36 shrink-0 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+			{label}
+		</dt>
+		<dd class="min-w-0 text-sm break-all text-slate-800 {mono ? 'font-mono text-xs' : ''}">
+			{value || '-'}
+		</dd>
+	</div>
+{/snippet}
 
-<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-<div class="modal-backdrop" onclick={handleBackdropClick}>
-	<div class="modal-content">
-		<!-- Header -->
-		<div class="modal-header">
-			<h2>📧 Email Details</h2>
-			<button class="close-btn" onclick={onClose}>✕</button>
+<Modal open title="Email Details" size="xl" {onClose}>
+	{#if loading}
+		<div class="flex items-center justify-center gap-3 py-12 text-sm text-slate-500">
+			<Spinner /> Loading email details...
 		</div>
+	{:else if error}
+		<Alert variant="danger">{error}</Alert>
+	{:else if log}
+		<div class="flex flex-col gap-6">
+			<!-- Status Banner -->
+			<div class="flex items-center justify-between rounded-md bg-slate-50 px-4 py-3">
+				<Badge variant={statusStyles[log.status]?.variant ?? 'neutral'}>
+					{statusStyles[log.status]?.label || log.status}
+				</Badge>
+				<span class="text-xs tracking-wide text-slate-500 uppercase">{log.environment}</span>
+			</div>
 
-		<!-- Body -->
-		<div class="modal-body">
-			{#if loading}
-				<div class="loading">
-					<div class="spinner"></div>
-					<p>Loading email details...</p>
-				</div>
-			{:else if error}
-				<div class="error-banner">
-					<span>❌</span> {error}
-				</div>
-			{:else if log}
-				<!-- Status Banner -->
-				<div
-					class="status-banner"
-					style="background: {statusStyles[log.status]?.bg || '#f7fafc'}; color: {statusStyles[log.status]?.color || '#4a5568'}"
-				>
-					<span class="status-label">{statusStyles[log.status]?.label || log.status}</span>
-					<span class="status-env">{log.environment}</span>
-				</div>
-
-				<!-- Email Info -->
-				<section class="detail-section">
-					<h3>Email Information</h3>
-					<div class="info-grid">
-						<div class="info-row">
-							<span class="info-label">Type</span>
-							<span class="info-value">{typeLabels[log.type] || log.type}</span>
-						</div>
-						<div class="info-row">
-							<span class="info-label">Sent At</span>
-							<span class="info-value">{formatDate(log.sentAt)}</span>
-						</div>
-						{#if log.sendgridMessageId}
-							<div class="info-row">
-								<span class="info-label">SendGrid ID</span>
-								<span class="info-value mono">{log.sendgridMessageId}</span>
-							</div>
-						{/if}
-						<div class="info-row">
-							<span class="info-label">Triggered By</span>
-							<span class="info-value">{log.triggeredBy}</span>
-						</div>
-					</div>
-				</section>
-
-				<!-- Recipients -->
-				<section class="detail-section">
-					<h3>Recipients</h3>
-					<div class="info-grid">
-						<div class="info-row">
-							<span class="info-label">To</span>
-							<span class="info-value">{log.to}</span>
-						</div>
-						{#if log.cc?.length}
-							<div class="info-row">
-								<span class="info-label">CC</span>
-								<span class="info-value">{log.cc.join(', ')}</span>
-							</div>
-						{/if}
-						<div class="info-row">
-							<span class="info-label">From</span>
-							<span class="info-value">{log.from}</span>
-						</div>
-						{#if log.templateId}
-							<div class="info-row">
-								<span class="info-label">Template ID</span>
-								<span class="info-value mono">{log.templateId}</span>
-							</div>
-						{/if}
-						{#if log.templateName}
-							<div class="info-row">
-								<span class="info-label">Template</span>
-								<span class="info-value">{log.templateName}</span>
-							</div>
-						{/if}
-						{#if log.subject}
-							<div class="info-row">
-								<span class="info-label">Subject</span>
-								<span class="info-value">{log.subject}</span>
-							</div>
-						{/if}
-					</div>
-				</section>
-
-				<!-- Related Entities -->
-				{#if log.memorialId || log.userId || log.invoiceId || log.streamId}
-					<section class="detail-section">
-						<h3>Related Entities</h3>
-						<div class="info-grid">
-							{#if log.memorialId}
-								<div class="info-row">
-									<span class="info-label">Memorial</span>
-									<a href="/admin/services/memorials/{log.memorialId}" class="info-link">
-										{log.memorialId} →
-									</a>
-								</div>
-							{/if}
-							{#if log.userId}
-								<div class="info-row">
-									<span class="info-label">User</span>
-									<span class="info-value mono">{log.userId}</span>
-								</div>
-							{/if}
-							{#if log.invoiceId}
-								<div class="info-row">
-									<span class="info-label">Invoice</span>
-									<span class="info-value mono">{log.invoiceId}</span>
-								</div>
-							{/if}
-							{#if log.streamId}
-								<div class="info-row">
-									<span class="info-label">Stream</span>
-									<span class="info-value mono">{log.streamId}</span>
-								</div>
-							{/if}
-							{#if log.triggeredByUserId}
-								<div class="info-row">
-									<span class="info-label">Triggered By User</span>
-									<span class="info-value mono">{log.triggeredByUserId}</span>
-								</div>
-							{/if}
-							{#if log.triggeredByAdminId}
-								<div class="info-row">
-									<span class="info-label">Triggered By Admin</span>
-									<span class="info-value mono">{log.triggeredByAdminId}</span>
-								</div>
-							{/if}
-						</div>
-					</section>
-				{/if}
-
-				<!-- Error Details -->
-				{#if log.error}
-					<section class="detail-section error-section">
-						<h3>Error Details</h3>
-						<pre class="error-pre">{log.error}</pre>
-					</section>
-				{/if}
-
-				<!-- Template Data -->
-				<section class="detail-section">
-					<div class="section-header">
-						<h3>Template Data Sent</h3>
-						<button class="copy-btn" onclick={copyJson}>
-							{copied ? '✅ Copied!' : '📋 Copy JSON'}
-						</button>
-					</div>
-					<pre class="json-pre">{JSON.stringify(log.templateData, null, 2)}</pre>
-				</section>
-
-				<!-- Resend Result -->
-				{#if resendResult}
-					<div class="resend-result" class:success={resendResult.success} class:failure={!resendResult.success}>
-						{resendResult.success ? '✅' : '❌'} {resendResult.message}
-					</div>
-				{/if}
-
-				<!-- Actions -->
-				<div class="modal-actions">
-					{#if showResendConfirm}
-						<div class="resend-form">
-							<label>
-								Override recipient (optional):
-								<input
-									type="email"
-									bind:value={overrideEmail}
-									placeholder={log.to}
-								/>
-							</label>
-							<div class="resend-buttons">
-								<button class="btn btn-danger" onclick={handleResend} disabled={resending}>
-									{resending ? '⏳ Resending...' : '🔄 Confirm Resend'}
-								</button>
-								<button class="btn btn-secondary" onclick={() => (showResendConfirm = false)}>
-									Cancel
-								</button>
-							</div>
-							<p class="resend-warning">
-								⚠️ Passwords in resent emails will be masked. Only use this for non-credential emails or with a new override recipient.
-							</p>
-						</div>
-					{:else}
-						<button class="btn btn-primary" onclick={() => (showResendConfirm = true)}>
-							🔄 Resend Email
-						</button>
+			<!-- Email Info -->
+			<section>
+				<h3 class="mb-2 text-sm font-semibold text-slate-900">Email Information</h3>
+				<dl class="flex flex-col gap-2">
+					{@render row('Type', typeLabels[log.type] || log.type)}
+					{@render row('Sent At', formatDate(log.sentAt))}
+					{#if log.sendgridMessageId}
+						{@render row('SendGrid ID', log.sendgridMessageId, true)}
 					{/if}
+					{@render row('Triggered By', log.triggeredBy)}
+				</dl>
+			</section>
+
+			<!-- Recipients -->
+			<section>
+				<h3 class="mb-2 text-sm font-semibold text-slate-900">Recipients</h3>
+				<dl class="flex flex-col gap-2">
+					{@render row('To', log.to)}
+					{#if log.cc?.length}
+						{@render row('CC', log.cc.join(', '))}
+					{/if}
+					{@render row('From', log.from)}
+					{#if log.templateId}
+						{@render row('Template ID', log.templateId, true)}
+					{/if}
+					{#if log.templateName}
+						{@render row('Template', log.templateName)}
+					{/if}
+					{#if log.subject}
+						{@render row('Subject', log.subject)}
+					{/if}
+				</dl>
+			</section>
+
+			<!-- Related Entities -->
+			{#if log.memorialId || log.userId || log.invoiceId || log.streamId}
+				<section>
+					<h3 class="mb-2 text-sm font-semibold text-slate-900">Related Entities</h3>
+					<dl class="flex flex-col gap-2">
+						{#if log.memorialId}
+							<div class="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+								<dt
+									class="w-36 shrink-0 text-xs font-semibold tracking-wide text-slate-500 uppercase"
+								>
+									Memorial
+								</dt>
+								<dd>
+									<a
+										href="/admin/services/memorials/{log.memorialId}"
+										class="inline-flex items-center gap-1 font-mono text-xs break-all text-sky-700 hover:underline"
+									>
+										{log.memorialId}
+										<AdminIcon name="chevron-right" size={12} />
+									</a>
+								</dd>
+							</div>
+						{/if}
+						{#if log.userId}{@render row('User', log.userId, true)}{/if}
+						{#if log.invoiceId}{@render row('Invoice', log.invoiceId, true)}{/if}
+						{#if log.streamId}{@render row('Stream', log.streamId, true)}{/if}
+						{#if log.triggeredByUserId}
+							{@render row('Triggered By User', log.triggeredByUserId, true)}
+						{/if}
+						{#if log.triggeredByAdminId}
+							{@render row('Triggered By Admin', log.triggeredByAdminId, true)}
+						{/if}
+					</dl>
+				</section>
+			{/if}
+
+			<!-- Error Details -->
+			{#if log.error}
+				<section>
+					<h3 class="mb-2 text-sm font-semibold text-red-700">Error Details</h3>
+					<pre
+						class="overflow-x-auto rounded-md border border-red-200 bg-red-50 p-3 text-xs whitespace-pre-wrap text-red-800">{log.error}</pre>
+				</section>
+			{/if}
+
+			<!-- Template Data -->
+			<section>
+				<div class="mb-2 flex items-center justify-between gap-3">
+					<h3 class="text-sm font-semibold text-slate-900">Template Data Sent</h3>
+					{#if log.templateData}
+						<CopyButton
+							value={JSON.stringify(log.templateData, null, 2)}
+							size="sm"
+							label="Copy JSON"
+							toastMessage="Template data copied"
+						/>
+					{/if}
+				</div>
+				<pre
+					class="max-h-80 overflow-auto rounded-md bg-slate-900 p-4 text-xs leading-relaxed text-slate-100">{JSON.stringify(
+						log.templateData,
+						null,
+						2
+					)}</pre>
+			</section>
+
+			<!-- Resend Result -->
+			{#if resendResult}
+				<Alert variant={resendResult.success ? 'success' : 'danger'}>{resendResult.message}</Alert>
+			{/if}
+
+			<!-- Actions -->
+			{#if showResendConfirm}
+				<div class="flex flex-col gap-3 rounded-md border border-slate-200 p-4">
+					<Field label="Override recipient (optional)" id="resend-override">
+						<input
+							id="resend-override"
+							type="email"
+							class={inputClass}
+							bind:value={overrideEmail}
+							placeholder={log.to}
+						/>
+					</Field>
+					<Alert variant="warning">
+						Passwords in resent emails will be masked. Only use this for non-credential emails or
+						with a new override recipient.
+					</Alert>
+					<div class="flex flex-wrap gap-2">
+						<Button variant="danger" icon="refresh" onclick={handleResend} loading={resending}>
+							Confirm Resend
+						</Button>
+						<Button onclick={() => (showResendConfirm = false)}>Cancel</Button>
+					</div>
 				</div>
 			{/if}
 		</div>
-	</div>
-</div>
+	{/if}
 
-<style>
-	.modal-backdrop {
-		position: fixed;
-		inset: 0;
-		background: rgba(0, 0, 0, 0.5);
-		display: flex;
-		justify-content: center;
-		align-items: flex-start;
-		padding: 2rem;
-		z-index: 1000;
-		overflow-y: auto;
-	}
-
-	.modal-content {
-		background: white;
-		border-radius: 0.75rem;
-		box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-		width: 100%;
-		max-width: 700px;
-		margin: 2rem auto;
-	}
-
-	.modal-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		padding: 1.25rem 1.5rem;
-		border-bottom: 1px solid #e2e8f0;
-	}
-
-	.modal-header h2 {
-		margin: 0;
-		font-size: 1.25rem;
-		color: #2d3748;
-	}
-
-	.close-btn {
-		background: none;
-		border: none;
-		font-size: 1.25rem;
-		cursor: pointer;
-		color: #a0aec0;
-		padding: 0.25rem 0.5rem;
-		border-radius: 0.25rem;
-	}
-
-	.close-btn:hover {
-		background: #f7fafc;
-		color: #4a5568;
-	}
-
-	.modal-body {
-		padding: 1.5rem;
-		max-height: calc(100vh - 12rem);
-		overflow-y: auto;
-	}
-
-	/* Loading */
-	.loading {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		padding: 3rem;
-		color: #718096;
-	}
-
-	.spinner {
-		width: 2rem;
-		height: 2rem;
-		border: 3px solid #e2e8f0;
-		border-top-color: #3182ce;
-		border-radius: 50%;
-		animation: spin 0.8s linear infinite;
-		margin-bottom: 1rem;
-	}
-
-	@keyframes spin {
-		to { transform: rotate(360deg); }
-	}
-
-	/* Error */
-	.error-banner {
-		background: #fff5f5;
-		border: 1px solid #feb2b2;
-		border-radius: 0.5rem;
-		padding: 1rem;
-		color: #c53030;
-	}
-
-	/* Status Banner */
-	.status-banner {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		padding: 0.75rem 1rem;
-		border-radius: 0.5rem;
-		margin-bottom: 1.5rem;
-		font-weight: 600;
-	}
-
-	.status-env {
-		font-size: 0.75rem;
-		font-weight: 400;
-		opacity: 0.7;
-		text-transform: uppercase;
-	}
-
-	/* Sections */
-	.detail-section {
-		margin-bottom: 1.5rem;
-	}
-
-	.detail-section h3 {
-		font-size: 0.8125rem;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: #a0aec0;
-		margin: 0 0 0.75rem 0;
-	}
-
-	.section-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-	}
-
-	/* Info Grid */
-	.info-grid {
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-	}
-
-	.info-row {
-		display: flex;
-		gap: 1rem;
-		padding: 0.375rem 0;
-		border-bottom: 1px solid #f7fafc;
-	}
-
-	.info-label {
-		font-size: 0.8125rem;
-		color: #718096;
-		min-width: 130px;
-		flex-shrink: 0;
-	}
-
-	.info-value {
-		font-size: 0.875rem;
-		color: #2d3748;
-		word-break: break-all;
-	}
-
-	.info-value.mono {
-		font-family: 'SF Mono', 'Fira Code', monospace;
-		font-size: 0.8125rem;
-	}
-
-	.info-link {
-		font-size: 0.875rem;
-		color: #3182ce;
-		text-decoration: none;
-	}
-
-	.info-link:hover {
-		text-decoration: underline;
-	}
-
-	/* Error Section */
-	.error-section {
-		background: #fff5f5;
-		border: 1px solid #feb2b2;
-		border-radius: 0.5rem;
-		padding: 1rem;
-	}
-
-	.error-pre {
-		margin: 0;
-		font-size: 0.8125rem;
-		color: #c53030;
-		white-space: pre-wrap;
-		word-break: break-all;
-	}
-
-	/* JSON */
-	.json-pre {
-		background: #1a202c;
-		color: #e2e8f0;
-		padding: 1rem;
-		border-radius: 0.5rem;
-		font-size: 0.8125rem;
-		font-family: 'SF Mono', 'Fira Code', monospace;
-		line-height: 1.6;
-		overflow-x: auto;
-		white-space: pre-wrap;
-		word-break: break-all;
-		margin: 0;
-		max-height: 300px;
-		overflow-y: auto;
-	}
-
-	.copy-btn {
-		background: none;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.375rem;
-		padding: 0.25rem 0.75rem;
-		font-size: 0.8125rem;
-		cursor: pointer;
-		color: #4a5568;
-	}
-
-	.copy-btn:hover {
-		background: #f7fafc;
-	}
-
-	/* Resend */
-	.resend-result {
-		padding: 0.75rem 1rem;
-		border-radius: 0.5rem;
-		margin-bottom: 1rem;
-		font-size: 0.875rem;
-	}
-
-	.resend-result.success {
-		background: #f0fff4;
-		color: #38a169;
-		border: 1px solid #c6f6d5;
-	}
-
-	.resend-result.failure {
-		background: #fff5f5;
-		color: #e53e3e;
-		border: 1px solid #feb2b2;
-	}
-
-	/* Actions */
-	.modal-actions {
-		border-top: 1px solid #e2e8f0;
-		padding-top: 1rem;
-	}
-
-	.resend-form {
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-	}
-
-	.resend-form label {
-		font-size: 0.875rem;
-		color: #4a5568;
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-	}
-
-	.resend-form input {
-		padding: 0.5rem 0.75rem;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.375rem;
-		font-size: 0.875rem;
-	}
-
-	.resend-buttons {
-		display: flex;
-		gap: 0.5rem;
-	}
-
-	.resend-warning {
-		font-size: 0.75rem;
-		color: #d69e2e;
-		margin: 0;
-	}
-
-	/* Buttons */
-	.btn {
-		padding: 0.5rem 1rem;
-		border: none;
-		border-radius: 0.375rem;
-		font-size: 0.875rem;
-		cursor: pointer;
-		font-weight: 500;
-		transition: all 0.15s;
-	}
-
-	.btn:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
-	}
-
-	.btn-primary {
-		background: #3182ce;
-		color: white;
-	}
-
-	.btn-primary:hover:not(:disabled) {
-		background: #2c5282;
-	}
-
-	.btn-danger {
-		background: #e53e3e;
-		color: white;
-	}
-
-	.btn-danger:hover:not(:disabled) {
-		background: #c53030;
-	}
-
-	.btn-secondary {
-		background: #edf2f7;
-		color: #4a5568;
-	}
-
-	.btn-secondary:hover:not(:disabled) {
-		background: #e2e8f0;
-	}
-</style>
+	{#snippet footer()}
+		{#if log && !loading && !showResendConfirm}
+			<Button variant="primary" icon="refresh" onclick={() => (showResendConfirm = true)}>
+				Resend Email
+			</Button>
+		{/if}
+		<Button onclick={onClose}>Close</Button>
+	{/snippet}
+</Modal>

@@ -4,17 +4,17 @@ BLOG POSTS ADMIN PAGE
 Manage blog posts and articles
 -->
 <script lang="ts">
-	import AdminLayout from '$lib/components/admin/AdminLayout.svelte';
+	import AdminPage from '$lib/components/admin/AdminPage.svelte';
 	import DataGrid from '$lib/components/admin/DataGrid.svelte';
-	import BulkActionBar from '$lib/components/admin/BulkActionBar.svelte';
 	import FilterBuilder from '$lib/components/admin/FilterBuilder.svelte';
 	import { StatCard, ConfirmDialog } from '$lib/components/admin/ui';
 	import { adminToast } from '$lib/stores/adminToast';
-	import { can } from '$lib/stores/adminUser';
-	import { goto } from '$app/navigation';
+	import { getAdminContext } from '$lib/admin/context';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { applyFilters, type FilterRule } from '$lib/utils/filter-utils';
 
 	let { data } = $props();
+	const { can } = getAdminContext();
 
 	// State
 	let selectedPosts = $state<Set<string>>(new Set());
@@ -123,45 +123,63 @@ Manage blog posts and articles
 		}
 
 		if (action === 'publish') {
-			await updateStatus(ids, 'published', 'Blog posts published');
+			await updateStatus(ids, 'published', 'published');
 		} else if (action === 'draft') {
-			await updateStatus(ids, 'draft', 'Blog posts moved to draft');
+			await updateStatus(ids, 'draft', 'moved to draft');
 		}
 	}
 
-	async function updateStatus(ids: string[], status: string, successMessage: string) {
-		try {
-			for (const id of ids) {
-				await fetch('/api/admin/blog', {
+	// Runs one request per post and reports partial failures.
+	async function runForEach(
+		ids: string[],
+		request: (id: string) => Promise<Response>,
+		verb: string
+	) {
+		let failed = 0;
+		for (const id of ids) {
+			try {
+				const res = await request(id);
+				if (!res.ok) failed++;
+			} catch {
+				failed++;
+			}
+		}
+		const succeeded = ids.length - failed;
+		if (failed === 0) {
+			adminToast.success(`${succeeded} ${succeeded === 1 ? 'post' : 'posts'} ${verb}`);
+		} else {
+			adminToast.error(`${succeeded} succeeded, ${failed} failed. Please try again.`);
+		}
+		await invalidateAll();
+	}
+
+	async function updateStatus(ids: string[], status: string, verb: string) {
+		await runForEach(
+			ids,
+			(id) =>
+				fetch('/api/admin/blog', {
 					method: 'PUT',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({ id, status })
-				});
-			}
-			adminToast.success(successMessage);
-			location.reload();
-		} catch {
-			adminToast.error('Action failed. Please try again.');
-		}
+				}),
+			verb
+		);
 	}
 
 	async function confirmBulkDelete() {
 		const ids = pendingDeleteIds;
 		confirmDeleteOpen = false;
 		pendingDeleteIds = [];
-		try {
-			for (const id of ids) {
-				await fetch('/api/admin/blog', {
+		await runForEach(
+			ids,
+			(id) =>
+				fetch('/api/admin/blog', {
 					method: 'DELETE',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({ id })
-				});
-			}
-			adminToast.success('Blog posts deleted');
-			location.reload();
-		} catch {
-			adminToast.error('Delete failed. Please try again.');
-		}
+				}),
+			'deleted'
+		);
 	}
 
 	function handleRowClick(post: any) {
@@ -169,30 +187,31 @@ Manage blog posts and articles
 	}
 </script>
 
-<AdminLayout
+<AdminPage
 	title="Blog Posts"
 	subtitle="Manage blog articles and content"
 	actions={[
 		{
-			label: 'Filters',
+			label: showFilters ? 'Hide filters' : 'Filters',
 			icon: 'filter',
 			onclick: () => (showFilters = !showFilters)
 		},
 		{
 			label: 'View Live Blog',
-			icon: 'public',
-			onclick: () => window.open('/blog', '_blank')
+			icon: 'external',
+			href: '/blog',
+			external: true
 		},
-		...$can('blog_post', 'create')
+		...(can('blog', 'create')
 			? [
 					{
 						label: 'New Post',
-						icon: 'add',
-						variant: 'primary',
-						onclick: () => goto('/admin/content/blog/create')
+						icon: 'add' as const,
+						variant: 'primary' as const,
+						href: '/admin/content/blog/create'
 					}
 				]
-			: []
+			: [])
 	]}
 >
 	{#if showFilters}
@@ -235,18 +254,6 @@ Manage blog posts and articles
 		</div>
 	{/if}
 
-	{#if selectedPosts.size > 0}
-		<BulkActionBar
-			selectedCount={selectedPosts.size}
-			resourceType="blog_post"
-			onAction={(action) => handleBulkAction(action, Array.from(selectedPosts))}
-			onClear={() => {
-				selectedPosts.clear();
-				selectedPosts = selectedPosts;
-			}}
-		/>
-	{/if}
-
 	<div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
 		<StatCard label="Published" value={data.stats.published} icon="complete" variant="success" />
 		<StatCard label="Drafts" value={data.stats.draft} icon="edit" variant="neutral" />
@@ -257,12 +264,14 @@ Manage blog posts and articles
 	<DataGrid
 		{columns}
 		data={filteredPosts}
-		selectable={$can('blog', 'update')}
-		bind:selectedMemorials={selectedPosts}
+		selectable={can('blog', 'update')}
+		bind:selected={selectedPosts}
 		onRowClick={handleRowClick}
+		onBulkAction={handleBulkAction}
 		resourceType="blog_post"
+		exportFilename="blog-posts"
 	/>
-</AdminLayout>
+</AdminPage>
 
 <ConfirmDialog
 	bind:open={confirmDeleteOpen}
@@ -276,4 +285,3 @@ Manage blog posts and articles
 		pendingDeleteIds = [];
 	}}
 />
-

@@ -5,18 +5,18 @@ High-density data grid for memorial management
 Implements ADMIN_REFACTOR_2_DATA_OPERATIONS.md features
 -->
 <script lang="ts">
-	import AdminLayout from '$lib/components/admin/AdminLayout.svelte';
+	import AdminPage from '$lib/components/admin/AdminPage.svelte';
 	import DataGrid from '$lib/components/admin/DataGrid.svelte';
-	import BulkActionBar from '$lib/components/admin/BulkActionBar.svelte';
 	import FilterBuilder from '$lib/components/admin/FilterBuilder.svelte';
-	import { ConfirmDialog } from '$lib/components/admin/ui';
+	import { ConfirmDialog, Button, inputClass } from '$lib/components/admin/ui';
 	import { adminToast } from '$lib/stores/adminToast';
-	import { can } from '$lib/stores/adminUser';
-	import { goto } from '$app/navigation';
+	import { getAdminContext } from '$lib/admin/context';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { applyFilters, type FilterRule } from '$lib/utils/filter-utils';
 	import { memorialRowHref, memorialAdminHref } from '$lib/admin/contact';
 
 	let { data } = $props();
+	const { can } = getAdminContext();
 
 	// State
 	let selectedMemorials = $state<Set<string>>(new Set());
@@ -24,53 +24,82 @@ Implements ADMIN_REFACTOR_2_DATA_OPERATIONS.md features
 	let search = $state<string>(data.searchQuery || '');
 	let activeFilters = $state<FilterRule[]>([]);
 
-	// Bulk-delete confirmation state
-	let confirmDeleteOpen = $state(false);
-	let pendingDeleteIds = $state<string[]>([]);
+	// Pending action awaiting confirmation (single-row toggle or bulk action).
+	type PendingAction = {
+		action: string;
+		ids: string[];
+		title: string;
+		message: string;
+		confirmLabel: string;
+		variant: 'primary' | 'danger';
+	};
+	let pending = $state<PendingAction | null>(null);
+	let running = $state(false);
 
 	// Derived filtered data
 	let filteredMemorials = $derived.by(() => {
 		return applyFilters(data.memorials, activeFilters);
 	});
 
-	async function togglePayment(row: any) {
-		const action = row.isPaid ? 'markUnpaid' : 'markPaid';
+	const plural = (n: number) => `${n} ${n === 1 ? 'memorial' : 'memorials'}`;
 
-		const response = await fetch('/api/admin/bulk-actions', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({
-				action,
-				ids: [row.id],
-				resourceType: 'memorial'
-			})
-		});
-
-		if (response.ok) {
-			location.reload();
-		} else {
-			adminToast.error('Failed to update payment status. Please try again.');
+	function describe(action: string, ids: string[], name?: string): PendingAction {
+		const target = name ? `"${name}"` : plural(ids.length);
+		switch (action) {
+			case 'markPaid':
+				return {
+					action,
+					ids,
+					title: 'Mark as paid?',
+					message: `Mark ${target} as paid? This records a manual payment and automatically creates the main livestream if one doesn't exist.`,
+					confirmLabel: 'Mark paid',
+					variant: 'primary'
+				};
+			case 'markUnpaid':
+				return {
+					action,
+					ids,
+					title: 'Mark as unpaid?',
+					message: `Mark ${target} as unpaid? This clears the manual payment record.`,
+					confirmLabel: 'Mark unpaid',
+					variant: 'danger'
+				};
+			case 'makePublic':
+				return {
+					action,
+					ids,
+					title: 'Make public?',
+					message: `Make ${target} public? The memorial page will be visible to anyone with the link.`,
+					confirmLabel: 'Make public',
+					variant: 'primary'
+				};
+			case 'makePrivate':
+				return {
+					action,
+					ids,
+					title: 'Make private?',
+					message: `Make ${target} private? Visitors will no longer be able to view the memorial page.`,
+					confirmLabel: 'Make private',
+					variant: 'danger'
+				};
+			default:
+				return {
+					action,
+					ids,
+					title: 'Delete memorials?',
+					message: `This will mark ${target} as deleted and hide ${ids.length === 1 && !name ? 'it' : 'them'} from the admin list.`,
+					confirmLabel: 'Delete',
+					variant: 'danger'
+				};
 		}
 	}
 
-	async function toggleVisibility(row: any) {
-		const action = row.isPublic ? 'makePrivate' : 'makePublic';
+	function togglePayment(row: any) {
+		pending = describe(row.isPaid ? 'markUnpaid' : 'markPaid', [row.id], row.lovedOneName);
+	}
 
-		const response = await fetch('/api/admin/bulk-actions', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({
-				action,
-				ids: [row.id],
-				resourceType: 'memorial'
-			})
-		});
-
-		if (response.ok) {
-			location.reload();
-		} else {
-			adminToast.error('Failed to update visibility. Please try again.');
-		}
+	function toggleVisibility(row: any) {
+		pending = describe(row.isPublic ? 'makePrivate' : 'makePublic', [row.id], row.lovedOneName);
 	}
 
 	// Column configuration
@@ -159,52 +188,54 @@ Implements ADMIN_REFACTOR_2_DATA_OPERATIONS.md features
 			label: 'Manage',
 			field: 'id',
 			width: 160,
+			exportable: false,
 			formatter: () => 'Manage memorial →',
 			onClick: (row: any) => goto(memorialAdminHref(row.id))
 		}
 	];
 
-	// Actions
-	async function handleBulkAction(action: string, ids: string[]) {
-		// Delete needs explicit confirmation via dialog
-		if (action === 'delete') {
-			pendingDeleteIds = ids;
-			confirmDeleteOpen = true;
-			return;
-		}
-
-		await runBulkAction(action, ids);
+	// Every memorial action (row toggles and bulk) is confirmed first.
+	function handleBulkAction(action: string, ids: string[]) {
+		if (ids.length === 0) return;
+		pending = describe(action, ids);
 	}
 
-	async function runBulkAction(action: string, ids: string[]) {
-		const response = await fetch('/api/admin/bulk-actions', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ action, ids, resourceType: 'memorial' })
-		});
+	async function runPending() {
+		if (!pending) return;
+		const { action, ids } = pending;
+		running = true;
+		try {
+			const response = await fetch('/api/admin/bulk-actions', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ action, ids, resourceType: 'memorial' })
+			});
+			const result = await response.json().catch(() => ({}));
 
-		if (response.ok) {
-			const result = await response.json();
-			const successCount = result.success?.length || 0;
-			const failedCount = result.failed?.length || 0;
-
-			if (failedCount > 0) {
-				adminToast.info(`${successCount} succeeded, ${failedCount} failed`);
-			} else {
-				adminToast.success(`${successCount} ${successCount === 1 ? 'item' : 'items'} updated`);
+			if (!response.ok) {
+				adminToast.error(result.error || 'Action failed. Please try again.');
+				return;
 			}
 
-			location.reload();
-		} else {
-			adminToast.error('Action failed. Please try again.');
+			const successCount = result.success?.length || 0;
+			const failed: Array<{ error: string }> = result.failed || [];
+			if (failed.length > 0) {
+				adminToast.error(
+					successCount > 0
+						? `${successCount} succeeded, ${failed.length} failed: ${failed[0].error}`
+						: `Action failed: ${failed[0].error}`
+				);
+			} else {
+				adminToast.success(`${plural(successCount)} updated`);
+			}
+			await invalidateAll();
+		} catch (err) {
+			console.error('Bulk action failed:', err);
+			adminToast.error('Network error. Please try again.');
+		} finally {
+			running = false;
+			pending = null;
 		}
-	}
-
-	async function confirmBulkDelete() {
-		const ids = pendingDeleteIds;
-		confirmDeleteOpen = false;
-		pendingDeleteIds = [];
-		await runBulkAction('delete', ids);
 	}
 
 	function handleRowClick(memorial: any) {
@@ -212,60 +243,39 @@ Implements ADMIN_REFACTOR_2_DATA_OPERATIONS.md features
 	}
 </script>
 
-<AdminLayout
+<AdminPage
 	title="Memorials"
 	subtitle="Manage all memorial pages and services"
 	actions={[
 		{
-			label: 'Filters',
+			label: showFilters ? 'Hide filters' : 'Filters',
 			icon: 'filter',
 			onclick: () => (showFilters = !showFilters)
 		},
-		...$can('memorial', 'create')
+		...(can('memorial', 'create')
 			? [
 					{
 						label: 'Create Memorial',
-						icon: 'add',
-						variant: 'primary',
-						onclick: () => goto('/admin/services/memorials/create')
+						icon: 'add' as const,
+						variant: 'primary' as const,
+						href: '/admin/services/memorials/create'
 					}
 				]
-			: []
+			: [])
 	]}
 >
 	<!-- Search Bar -->
 	<form class="mb-4 flex items-center gap-2" method="GET">
 		<input
-			type="text"
+			type="search"
 			name="q"
 			placeholder="Search by name, slug, owner, phone, location..."
-			value={search}
-			oninput={(event) => {
-				const target = event.currentTarget as HTMLInputElement;
-				search = target.value;
-			}}
-			class="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+			aria-label="Search memorials"
+			bind:value={search}
+			class={inputClass}
 		/>
-		<button
-			type="submit"
-			class="rounded-md border border-slate-300 bg-slate-50 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
-		>
-			Search
-		</button>
+		<Button type="submit" icon="search">Search</Button>
 	</form>
-
-	<!-- Bulk Actions Bar -->
-	{#if selectedMemorials.size > 0}
-		<BulkActionBar
-			selectedCount={selectedMemorials.size}
-			resourceType="memorial"
-			onAction={(action) => handleBulkAction(action, Array.from(selectedMemorials))}
-			onClear={() => {
-				selectedMemorials.clear();
-				selectedMemorials = selectedMemorials;
-			}}
-		/>
-	{/if}
 
 	{#if showFilters}
 		<div class="mb-6 rounded-lg border border-slate-200 bg-white p-6">
@@ -288,23 +298,22 @@ Implements ADMIN_REFACTOR_2_DATA_OPERATIONS.md features
 	<DataGrid
 		{columns}
 		data={filteredMemorials}
-		selectable={$can('memorial', 'update')}
-		bind:selectedMemorials={selectedMemorials}
+		selectable={can('memorial', 'update')}
+		bind:selected={selectedMemorials}
 		onRowClick={handleRowClick}
+		onBulkAction={handleBulkAction}
 		resourceType="memorial"
+		exportFilename="memorials"
 	/>
-</AdminLayout>
+</AdminPage>
 
 <ConfirmDialog
-	bind:open={confirmDeleteOpen}
-	title="Delete memorials?"
-	message={`This will mark ${pendingDeleteIds.length} ${pendingDeleteIds.length === 1 ? 'memorial' : 'memorials'} as deleted and hide them from the admin list.`}
-	confirmLabel="Delete"
-	variant="danger"
-	onConfirm={confirmBulkDelete}
-	onCancel={() => {
-		confirmDeleteOpen = false;
-		pendingDeleteIds = [];
-	}}
+	open={!!pending}
+	title={pending?.title ?? ''}
+	message={pending?.message ?? ''}
+	confirmLabel={pending?.confirmLabel}
+	variant={pending?.variant ?? 'primary'}
+	loading={running}
+	onConfirm={runPending}
+	onCancel={() => (pending = null)}
 />
-

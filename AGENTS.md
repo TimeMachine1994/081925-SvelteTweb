@@ -10,6 +10,13 @@
 - Docs: `wiki/` is the maintained documentation. `docs/archive/` is historical and may describe code that no longer exists.
 - Do not commit database dumps, `.env*` files, `*-debug.log`, or service-account JSON.
 
+## Livestream auto-provisioning
+
+- When a memorial becomes paid, `ensureMainLivestream()` (`$lib/server/livestreamProvisioning.ts`) creates the main-service RTMP stream (`${memorialId}-main`) + livestream block. It's called from the Stripe webhook, `applyInvoicePaid`, and bulk `markPaid`. Any new "mark paid" path must call it too.
+- It's idempotent, never throws, records status on `memorial.livestreamProvisioning`, and won't recreate streams an admin deleted (the admin button `POST /api/admin/memorials/[id]/provision-livestream` passes `force`).
+- Stream docs are built by `$lib/server/streamDocs.ts` (shared with the admin "add livestream block" route) — keep both paths using it.
+- Vitest has no Svelte plugin, so any unit test that imports a `.svelte` file fails to parse (~28 files, pre-existing). Judge `test:unit` by whether your own test files pass.
+
 ## Third-party scripts
 
 - CrazyEgg was removed site-wide (Nov 2026) — its survey popup was hurting the site, especially on mobile. Do not re-add third-party heatmap/survey scripts without approval.
@@ -22,3 +29,13 @@
 - Hand-written SQL (FTS5, triggers) goes in a custom migration: `npx drizzle-kit generate --custom --name <name>` then edit the file.
 - Backend selection: `DB_BACKEND=firestore|turso` with per-table `DB_BACKEND_<TABLE>` overrides (`$lib/server/db/backend.ts`). Firebase Auth and Firebase Storage are NOT being replaced.
 - Data access should go through `$lib/server/db/repos/*`; do not add new direct `adminDb` call sites. `.svelte` files must not change as part of the migration.
+
+## Admin UI conventions
+
+- `routes/admin/+layout.svelte` renders `AdminShell` (sidebar, top bar, toasts) once for every admin page and sets the per-request admin context. Pages wrap their content in `AdminPage` (`$lib/components/admin/AdminPage.svelte`: title, subtitle, breadcrumbs, `actions`, `meta`/`headerActions` snippets). Do not render a second shell or a page-level `<main>`.
+- Permissions in admin `.svelte` files: `const { can, user } = getAdminContext()` from `$lib/admin/context.ts` (SSR-safe; there is no `adminUser` store anymore). Server code still uses `requireAdmin()` / `hasPermission()`.
+- Nav, breadcrumbs and full-screen routes live in `$lib/admin/navigation.ts`. Full-screen tools (no shell) are listed in `FULLSCREEN_ROUTE_IDS` and use a `+page@admin.svelte` layout reset (currently only the video switcher). `scripts/audit-links.mjs` understands `+page@x.svelte`.
+- Styling: no `<style>` blocks in admin/wiki routes and components (only exception: the receipt print stylesheet). Use Tailwind plus `$lib/components/admin/ui` (`Button`, `Card`, `SectionHeader`, `Badge`, `Alert`, `Modal`, `ConfirmDialog`, `Field`, `EmptyState`, `Spinner`) and the class strings in `ui/formStyles.ts` (`inputClass`, `selectClass`, `textareaClass`, table classes). Icons go through `AdminIcon` / `$lib/admin/icons.ts` — no emoji as icons.
+- No `alert()`/`confirm()`/`location.reload()` in admin: use `ConfirmDialog`, inline `Field` errors, `adminToast`, and `invalidateAll()`.
+- Page data that can change after `invalidateAll()` must be read via `$derived(data.x)`, never destructured once (`const { memorial } = data` shows stale data after saves).
+- `DataGrid` shows its bulk bar only when `onBulkAction` is passed and handles "Export CSV" itself (`$lib/admin/csv.ts`); mark action-only columns `exportable: false`.

@@ -3,7 +3,7 @@ SectionNav — navigation between a detail page's sub-route sections.
 Renders as horizontal top tabs on desktop, and as a fixed bottom tab bar
 (thumb-reachable, safe-area aware) under 768px. Real <a> links, so every
 section stays deep-linkable and back/forward works — this is section-level
-navigation, not global nav (which stays in AdminLayout's sidebar/drawer).
+navigation, not global nav (which stays in AdminShell's sidebar/drawer).
 -->
 <script lang="ts">
 	import { page } from '$app/stores';
@@ -69,7 +69,7 @@ navigation, not global nav (which stays in AdminLayout's sidebar/drawer).
 			<span>{s.label}</span>
 			{#if s.count}
 				<span
-					class="absolute right-2 top-1 min-w-[16px] rounded-full bg-sky-600 px-1 text-center text-[9px] font-bold text-white"
+					class="absolute top-1 right-2 min-w-[16px] rounded-full bg-sky-600 px-1 text-center text-[9px] font-bold text-white"
 					>{s.count}</span
 				>
 			{/if}

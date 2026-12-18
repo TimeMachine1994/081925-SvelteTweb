@@ -1,16 +1,25 @@
 <script lang="ts">
-	import AdminLayout from '$lib/components/admin/AdminLayout.svelte';
+	import AdminPage from '$lib/components/admin/AdminPage.svelte';
+	import type { Snippet } from 'svelte';
 	import RecordLink from '$lib/components/admin/RecordLink.svelte';
 	import { databaseDeepLink } from '$lib/admin/relationships';
-	import { goto } from '$app/navigation';
-	import { CopyButton, Button } from '$lib/components/admin/ui';
+	import {
+		AdminIcon,
+		Badge,
+		Button,
+		Card,
+		CopyButton,
+		SectionHeader,
+		StatCard,
+		tableClass,
+		tbodyRowClass,
+		tdClass,
+		thClass,
+		theadRowClass
+	} from '$lib/components/admin/ui';
 	import { contactPhones, toTel, memorialAdminHref } from '$lib/admin/contact';
 
 	let { data } = $props();
-
-	function goBack() {
-		goto('/admin/users/memorial-owners');
-	}
 
 	const fmtDate = (v: unknown) => {
 		if (!v) return 'N/A';
@@ -27,9 +36,7 @@
 
 	const familyContacts = $derived(
 		data.memorials
-			.filter(
-				(m: any) => m.familyContactName || m.familyContactEmail || m.familyContactPhone
-			)
+			.filter((m: any) => m.familyContactName || m.familyContactEmail || m.familyContactPhone)
 			.map((m: any) => ({
 				memorial: m,
 				phones: contactPhones({
@@ -49,622 +56,440 @@
 		return parts.length ? parts.join(' — ') : 'Not set';
 	}
 
-	const statusVariant = (s: string) => (s === 'sent' ? 'success' : s === 'failed' ? 'danger' : 'neutral');
+	const statusVariant = (s: string) =>
+		s === 'sent' ? 'success' : s === 'failed' ? 'danger' : 'neutral';
+
+	// Generic status → badge colour for streams, slideshows and requests.
+	function badgeVariant(s: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
+		if (['live', 'completed', 'approved', 'active', 'ready'].includes(s)) return 'success';
+		if (['scheduled', 'pending', 'processing', 'draft'].includes(s)) return 'warning';
+		if (['failed', 'rejected', 'error', 'suspended'].includes(s)) return 'danger';
+		return 'neutral';
+	}
 </script>
 
-<AdminLayout
-	title="User Details: {data.user.displayName}"
+{#snippet field(label: string, content: Snippet)}
+	<div class="flex flex-col gap-0.5">
+		<dt class="text-xs font-semibold tracking-wide text-slate-500 uppercase">{label}</dt>
+		<dd class="flex flex-wrap items-center gap-2 text-sm text-slate-800">{@render content()}</dd>
+	</div>
+{/snippet}
+
+<AdminPage
+	title={data.user.displayName || data.user.email || 'User'}
 	subtitle="View all data for {data.user.email}"
-	actions={[
-		{
-			label: '← Back to Memorial Owners',
-			icon: '◀',
-			onclick: goBack
-		}
-	]}
 >
 	<!-- Contact Card -->
-	<div class="card">
-		<h2>Contact</h2>
-		<div class="profile-grid">
-			<div class="field">
-				<label>Name:</label>
-				<span>{data.user.displayName}</span>
-			</div>
-			<div class="field">
-				<label>Email:</label>
-				<span class="contact-line">
-					{#if data.user.email}
-						<a class="btn-link" href="mailto:{data.user.email}">{data.user.email}</a>
-						<CopyButton value={data.user.email} size="sm" iconOnly label="Copy email" toastMessage="Email copied" />
-					{:else}
-						N/A
-					{/if}
-				</span>
-			</div>
-			<div class="field">
-				<label>Phone (account):</label>
-				<span class="contact-line">
-					{#if accountPhones.length}
-						{#each accountPhones as p (p.tel)}
-							<a class="btn-link" href="tel:{toTel(p.value)}">{p.value}</a>
-							<CopyButton value={p.value} size="sm" iconOnly label="Copy phone" toastMessage="Phone copied" />
-						{/each}
-					{:else}
-						Not provided
-					{/if}
-				</span>
-			</div>
-			<div class="field">
-				<label>Role / Status:</label>
-				<span>
-					<span class="badge role-{data.user.role}">{data.user.role}</span>
-					<span class="badge status-{data.user.suspended ? 'suspended' : 'active'}">
-						{data.user.suspended ? 'Suspended' : 'Active'}
-					</span>
-				</span>
-			</div>
-		</div>
+	<Card class="mb-6">
+		<SectionHeader title="Contact" icon="user" />
+		<dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			{#snippet name()}{data.user.displayName}{/snippet}
+			{@render field('Name', name)}
+			{#snippet email()}
+				{#if data.user.email}
+					<a class="text-sky-700 hover:underline" href="mailto:{data.user.email}"
+						>{data.user.email}</a
+					>
+					<CopyButton
+						value={data.user.email}
+						size="sm"
+						iconOnly
+						label="Copy email"
+						toastMessage="Email copied"
+					/>
+				{:else}
+					N/A
+				{/if}
+			{/snippet}
+			{@render field('Email', email)}
+			{#snippet phone()}
+				{#if accountPhones.length}
+					{#each accountPhones as p (p.tel)}
+						<a class="text-sky-700 hover:underline" href="tel:{toTel(p.value)}">{p.value}</a>
+						<CopyButton
+							value={p.value}
+							size="sm"
+							iconOnly
+							label="Copy phone"
+							toastMessage="Phone copied"
+						/>
+					{/each}
+				{:else}
+					Not provided
+				{/if}
+			{/snippet}
+			{@render field('Phone (account)', phone)}
+			{#snippet role()}
+				<Badge variant="info">{data.user.role}</Badge>
+				<Badge variant={data.user.suspended ? 'danger' : 'success'}>
+					{data.user.suspended ? 'Suspended' : 'Active'}
+				</Badge>
+			{/snippet}
+			{@render field('Role / Status', role)}
+		</dl>
 
 		{#each familyContacts as fc (fc.memorial.id)}
-			<div class="family-contact">
-				<strong>Family contact for {fc.memorial.lovedOneName}:</strong>
+			<div
+				class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-slate-50 p-3 text-sm text-slate-700"
+			>
+				<strong class="text-slate-900">Family contact for {fc.memorial.lovedOneName}:</strong>
 				<span>{fc.memorial.familyContactName || 'No name'}</span>
 				{#if fc.memorial.familyContactEmail}
-					<span class="contact-line">
-						<a class="btn-link" href="mailto:{fc.memorial.familyContactEmail}">{fc.memorial.familyContactEmail}</a>
-						<CopyButton value={fc.memorial.familyContactEmail} size="sm" iconOnly label="Copy email" toastMessage="Email copied" />
+					<span class="inline-flex items-center gap-1">
+						<a class="text-sky-700 hover:underline" href="mailto:{fc.memorial.familyContactEmail}"
+							>{fc.memorial.familyContactEmail}</a
+						>
+						<CopyButton
+							value={fc.memorial.familyContactEmail}
+							size="sm"
+							iconOnly
+							label="Copy email"
+							toastMessage="Email copied"
+						/>
 					</span>
 				{/if}
 				{#each fc.phones as p (p.tel)}
-					<span class="contact-line">
-						<a class="btn-link" href="tel:{p.tel}">{p.value}</a>
-						<CopyButton value={p.value} size="sm" iconOnly label="Copy phone" toastMessage="Phone copied" />
+					<span class="inline-flex items-center gap-1">
+						<a class="text-sky-700 hover:underline" href="tel:{p.tel}">{p.value}</a>
+						<CopyButton
+							value={p.value}
+							size="sm"
+							iconOnly
+							label="Copy phone"
+							toastMessage="Phone copied"
+						/>
 					</span>
 				{/each}
 				{#if fc.memorial.familyContactPreference}
-					<span>Prefers {fc.memorial.familyContactPreference}</span>
+					<span class="text-slate-500">Prefers {fc.memorial.familyContactPreference}</span>
 				{/if}
 			</div>
 		{/each}
-	</div>
+	</Card>
 
 	<!-- Signup Summary -->
-	<div class="card">
-		<h2>Signup Summary</h2>
-		<div class="profile-grid">
-			<div class="field">
-				<label>Joined:</label>
-				<span>{fmtDate(data.user.createdAt)}</span>
-			</div>
-			<div class="field">
-				<label>Last Login:</label>
-				<span>{data.user.lastLoginAt ? fmtDate(data.user.lastLoginAt) : 'Never'}</span>
-			</div>
-			<div class="field">
-				<label>Has Paid:</label>
-				<span>{data.user.hasPaidForMemorial ? 'Yes' : 'No'}</span>
-			</div>
-		</div>
+	<Card class="mb-6">
+		<SectionHeader title="Signup Summary" icon="memorials" />
+		<dl class="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+			{#snippet joined()}{fmtDate(data.user.createdAt)}{/snippet}
+			{@render field('Joined', joined)}
+			{#snippet lastLogin()}{data.user.lastLoginAt
+					? fmtDate(data.user.lastLoginAt)
+					: 'Never'}{/snippet}
+			{@render field('Last Login', lastLogin)}
+			{#snippet paid()}{data.user.hasPaidForMemorial ? 'Yes' : 'No'}{/snippet}
+			{@render field('Has Paid', paid)}
+		</dl>
 		{#if data.memorials.length > 0}
-			<table class="data-table summary-table">
-				<thead>
-					<tr>
-						<th>Loved One</th>
-						<th>Custom Link</th>
-						<th>Service</th>
-						<th>Payment</th>
-						<th>Created</th>
-						<th></th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each data.memorials as memorial (memorial.id)}
-						<tr>
-							<td>{memorial.lovedOneName}</td>
-							<td>
-								<code>tributestream.com/{memorial.fullSlug}</code>
-								<a
-									href="/{memorial.fullSlug}"
-									target="_blank"
-									rel="noopener noreferrer"
-									class="btn-link">Public page ↗</a
-								>
-							</td>
-							<td>{serviceSummary(memorial)}</td>
-							<td>
-								<span class="badge payment-{memorial.isPaid ? 'paid' : 'unpaid'}">
-									{memorial.isPaid ? 'Paid' : 'Unpaid'}
-								</span>
-							</td>
-							<td>{fmtDate(memorial.createdAt)}</td>
-							<td>
-								<Button size="sm" variant="secondary" href={memorialAdminHref(memorial.id)}>
-									Manage memorial
-								</Button>
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		{:else}
-			<p class="empty-state">No memorials created yet</p>
-		{/if}
-	</div>
-
-	<!-- Emails Sent -->
-	{#if data.canViewEmailLogs}
-		<div class="card">
-			<h2>Emails Sent ({data.emailLogs.length})</h2>
-			{#if data.emailLogs.length > 0}
-				<table class="data-table">
+			<div class="overflow-x-auto">
+				<table class={tableClass}>
 					<thead>
-						<tr>
-							<th>Type</th>
-							<th>Sent</th>
-							<th>Status</th>
-							<th>Error</th>
+						<tr class={theadRowClass}>
+							<th class={thClass}>Loved One</th>
+							<th class={thClass}>Custom Link</th>
+							<th class={thClass}>Service</th>
+							<th class={thClass}>Payment</th>
+							<th class={thClass}>Created</th>
+							<th class={thClass}><span class="sr-only">Actions</span></th>
 						</tr>
 					</thead>
 					<tbody>
-						{#each data.emailLogs as log (log.id)}
-							<tr>
-								<td>{log.type}</td>
-								<td>{fmtDateTime(log.sentAt)}</td>
-								<td>
-									<span class="badge email-{log.status}">{log.status}</span>
+						{#each data.memorials as memorial (memorial.id)}
+							<tr class={tbodyRowClass}>
+								<td class="{tdClass} font-medium text-slate-800">{memorial.lovedOneName}</td>
+								<td class={tdClass}>
+									<code class="text-xs text-slate-600">tributestream.com/{memorial.fullSlug}</code>
+									<a
+										href="/{memorial.fullSlug}"
+										target="_blank"
+										rel="noopener noreferrer"
+										class="ml-1 inline-flex items-center gap-1 text-xs text-sky-700 hover:underline"
+										>Public page <AdminIcon name="external" size={12} /></a
+									>
 								</td>
-								<td>{log.error || ''}</td>
+								<td class={tdClass}>{serviceSummary(memorial)}</td>
+								<td class={tdClass}>
+									<Badge variant={memorial.isPaid ? 'success' : 'neutral'}>
+										{memorial.isPaid ? 'Paid' : 'Unpaid'}
+									</Badge>
+								</td>
+								<td class={tdClass}>{fmtDate(memorial.createdAt)}</td>
+								<td class="{tdClass} text-right">
+									<Button size="sm" variant="secondary" href={memorialAdminHref(memorial.id)}>
+										Manage memorial
+									</Button>
+								</td>
 							</tr>
 						{/each}
 					</tbody>
 				</table>
+			</div>
+		{:else}
+			<p class="text-sm text-slate-500 italic">No memorials created yet</p>
+		{/if}
+	</Card>
+
+	<!-- Emails Sent -->
+	{#if data.canViewEmailLogs}
+		<Card class="mb-6">
+			<SectionHeader title="Emails Sent" icon="email-logs" count={data.emailLogs.length}>
+				{#snippet actions()}
+					{#if data.user.email}
+						<Button
+							size="sm"
+							href="/admin/system/email-logs?to={encodeURIComponent(data.user.email)}"
+						>
+							View all in Email Logs
+						</Button>
+					{/if}
+				{/snippet}
+			</SectionHeader>
+			{#if data.emailLogs.length > 0}
+				<div class="overflow-x-auto">
+					<table class={tableClass}>
+						<thead>
+							<tr class={theadRowClass}>
+								<th class={thClass}>Type</th>
+								<th class={thClass}>Sent</th>
+								<th class={thClass}>Status</th>
+								<th class={thClass}>Error</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each data.emailLogs as log (log.id)}
+								<tr class={tbodyRowClass}>
+									<td class={tdClass}>{log.type}</td>
+									<td class={tdClass}>{fmtDateTime(log.sentAt)}</td>
+									<td class={tdClass}
+										><Badge variant={statusVariant(log.status)}>{log.status}</Badge></td
+									>
+									<td class="{tdClass} text-red-700">{log.error || ''}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
 			{:else}
-				<p class="empty-state">No emails logged for this address</p>
+				<p class="text-sm text-slate-500 italic">No emails logged for this address</p>
 			{/if}
-			{#if data.user.email}
-				<a
-					class="btn-link"
-					href="/admin/system/email-logs?to={encodeURIComponent(data.user.email)}"
-					>View all in Email Logs</a
-				>
-			{/if}
-		</div>
+		</Card>
 	{/if}
 
 	<!-- Funeral Director Info (if applicable) -->
 	{#if data.funeralDirector}
-		<div class="card">
-			<h2>Funeral Director Information</h2>
-			<div class="profile-grid">
-				<div class="field">
-					<label>Company Name:</label>
-					<span>{data.funeralDirector.companyName}</span>
-				</div>
-				<div class="field">
-					<label>Contact Person:</label>
-					<span>{data.funeralDirector.contactPerson}</span>
-				</div>
-				<div class="field">
-					<label>License Number:</label>
-					<span>{data.funeralDirector.licenseNumber || 'N/A'}</span>
-				</div>
-				<div class="field">
-					<label>Address:</label>
-					<span>
-						{data.funeralDirector.address.street},
-						{data.funeralDirector.address.city},
-						{data.funeralDirector.address.state}
-						{data.funeralDirector.address.zipCode}
-					</span>
-				</div>
-			</div>
-		</div>
+		<Card class="mb-6">
+			<SectionHeader title="Funeral Director Information" icon="funeral-directors" />
+			<dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				{#snippet company()}{data.funeralDirector.companyName}{/snippet}
+				{@render field('Company Name', company)}
+				{#snippet contact()}{data.funeralDirector.contactPerson}{/snippet}
+				{@render field('Contact Person', contact)}
+				{#snippet license()}{data.funeralDirector.licenseNumber || 'N/A'}{/snippet}
+				{@render field('License Number', license)}
+				{#snippet address()}
+					{data.funeralDirector.address.street},
+					{data.funeralDirector.address.city},
+					{data.funeralDirector.address.state}
+					{data.funeralDirector.address.zipCode}
+				{/snippet}
+				{@render field('Address', address)}
+			</dl>
+		</Card>
 	{/if}
 
-	<!-- Statistics Card -->
-	<div class="card stats-card">
-		<h2>Account Statistics</h2>
-		<div class="stats-grid">
-			<div class="stat">
-				<div class="stat-value">{data.stats.memorialCount}</div>
-				<div class="stat-label">Memorials Created</div>
-			</div>
-			<div class="stat">
-				<div class="stat-value">{data.stats.streamCount}</div>
-				<div class="stat-label">Streams Created</div>
-			</div>
-			<div class="stat">
-				<div class="stat-value">{data.stats.slideshowCount}</div>
-				<div class="stat-label">Slideshows Created</div>
-			</div>
-			<div class="stat">
-				<div class="stat-value">{data.stats.chatMessageCount}</div>
-				<div class="stat-label">Chat Messages</div>
-			</div>
-			<div class="stat">
-				<div class="stat-value">{data.stats.invitationCount}</div>
-				<div class="stat-label">Invitations Sent</div>
-			</div>
-			<div class="stat">
-				<div class="stat-value">{data.stats.scheduleRequestCount}</div>
-				<div class="stat-label">Schedule Requests</div>
-			</div>
-			<div class="stat">
-				<div class="stat-value">{data.stats.followedMemorialsCount}</div>
-				<div class="stat-label">Memorials Following</div>
-			</div>
-		</div>
+	<!-- Statistics -->
+	<div class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+		<StatCard
+			label="Memorials Created"
+			value={data.stats.memorialCount}
+			icon="memorials"
+			variant="info"
+		/>
+		<StatCard
+			label="Streams Created"
+			value={data.stats.streamCount}
+			icon="streams"
+			variant="neutral"
+		/>
+		<StatCard
+			label="Slideshows Created"
+			value={data.stats.slideshowCount}
+			icon="recordings"
+			variant="neutral"
+		/>
+		<StatCard
+			label="Chat Messages"
+			value={data.stats.chatMessageCount}
+			icon="chat"
+			variant="neutral"
+		/>
+		<StatCard
+			label="Invitations Sent"
+			value={data.stats.invitationCount}
+			icon="send"
+			variant="neutral"
+		/>
+		<StatCard
+			label="Schedule Requests"
+			value={data.stats.scheduleRequestCount}
+			icon="calendar"
+			variant="neutral"
+		/>
+		<StatCard
+			label="Memorials Following"
+			value={data.stats.followedMemorialsCount}
+			icon="star"
+			variant="neutral"
+		/>
 	</div>
 
 	<!-- Streams Table -->
-	<div class="card">
-		<h2>Streams ({data.streams.length})</h2>
+	<Card class="mb-6">
+		<SectionHeader title="Streams" icon="streams" count={data.streams.length} />
 		{#if data.streams.length > 0}
-			<table class="data-table">
-				<thead>
-					<tr>
-						<th>Title</th>
-						<th>Memorial</th>
-						<th>Status</th>
-						<th>Scheduled</th>
-						<th>Created</th>
-						<th>Actions</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each data.streams as stream}
-						<tr>
-							<td>{stream.title}</td>
-							<td>
-								<RecordLink
-									field="memorialId"
-									value={stream.memorialId}
-									label={data.memorials.find((m) => m.id === stream.memorialId)?.lovedOneName ??
-										stream.memorialId}
-								/>
-							</td>
-							<td>
-								<span class="badge status-{stream.status}">
-									{stream.status}
-								</span>
-							</td>
-							<td>{stream.scheduledStartTime || 'N/A'}</td>
-							<td>{fmtDate(stream.createdAt)}</td>
-							<td>
-								<a class="btn-link" href={databaseDeepLink('streams', { document: stream.id })}>
-									View in DB
-								</a>
-							</td>
+			<div class="overflow-x-auto">
+				<table class={tableClass}>
+					<thead>
+						<tr class={theadRowClass}>
+							<th class={thClass}>Title</th>
+							<th class={thClass}>Memorial</th>
+							<th class={thClass}>Status</th>
+							<th class={thClass}>Scheduled</th>
+							<th class={thClass}>Created</th>
+							<th class={thClass}>Actions</th>
 						</tr>
-					{/each}
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						{#each data.streams as stream (stream.id)}
+							<tr class={tbodyRowClass}>
+								<td class={tdClass}>{stream.title}</td>
+								<td class={tdClass}>
+									<RecordLink
+										field="memorialId"
+										value={stream.memorialId}
+										label={data.memorials.find((m) => m.id === stream.memorialId)?.lovedOneName ??
+											stream.memorialId}
+									/>
+								</td>
+								<td class={tdClass}
+									><Badge variant={badgeVariant(stream.status)}>{stream.status}</Badge></td
+								>
+								<td class={tdClass}>{stream.scheduledStartTime || 'N/A'}</td>
+								<td class={tdClass}>{fmtDate(stream.createdAt)}</td>
+								<td class={tdClass}>
+									<a
+										class="text-sky-700 hover:underline"
+										href={databaseDeepLink('streams', { document: stream.id })}
+									>
+										View in DB
+									</a>
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
 		{:else}
-			<p class="empty-state">No streams created yet</p>
+			<p class="text-sm text-slate-500 italic">No streams created yet</p>
 		{/if}
-	</div>
+	</Card>
 
 	<!-- Slideshows Table -->
-	<div class="card">
-		<h2>Slideshows ({data.slideshows.length})</h2>
+	<Card class="mb-6">
+		<SectionHeader title="Slideshows" icon="recordings" count={data.slideshows.length} />
 		{#if data.slideshows.length > 0}
-			<table class="data-table">
-				<thead>
-					<tr>
-						<th>Title</th>
-						<th>Memorial</th>
-						<th>Status</th>
-						<th>Photos</th>
-						<th>Created</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each data.slideshows as slideshow}
-						<tr>
-							<td>{slideshow.title}</td>
-							<td>{slideshow.memorialName}</td>
-							<td>
-								<span class="badge status-{slideshow.status}">
-									{slideshow.status}
-								</span>
-							</td>
-							<td>{slideshow.photos?.length || 0}</td>
-							<td>{fmtDate(slideshow.createdAt)}</td>
+			<div class="overflow-x-auto">
+				<table class={tableClass}>
+					<thead>
+						<tr class={theadRowClass}>
+							<th class={thClass}>Title</th>
+							<th class={thClass}>Memorial</th>
+							<th class={thClass}>Status</th>
+							<th class={thClass}>Photos</th>
+							<th class={thClass}>Created</th>
 						</tr>
-					{/each}
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						{#each data.slideshows as slideshow, i (slideshow.id ?? i)}
+							<tr class={tbodyRowClass}>
+								<td class={tdClass}>{slideshow.title}</td>
+								<td class={tdClass}>{slideshow.memorialName}</td>
+								<td class={tdClass}>
+									<Badge variant={badgeVariant(slideshow.status)}>{slideshow.status}</Badge>
+								</td>
+								<td class={tdClass}>{slideshow.photos?.length || 0}</td>
+								<td class={tdClass}>{fmtDate(slideshow.createdAt)}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
 		{:else}
-			<p class="empty-state">No slideshows created yet</p>
+			<p class="text-sm text-slate-500 italic">No slideshows created yet</p>
 		{/if}
-	</div>
+	</Card>
 
 	<!-- Schedule Edit Requests -->
 	{#if data.scheduleRequests.length > 0}
-		<div class="card">
-			<h2>Schedule Edit Requests ({data.scheduleRequests.length})</h2>
-			<table class="data-table">
-				<thead>
-					<tr>
-						<th>Memorial</th>
-						<th>Request Details</th>
-						<th>Status</th>
-						<th>Created</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each data.scheduleRequests as request}
-						<tr>
-							<td>{request.memorialName}</td>
-							<td>{request.requestDetails}</td>
-							<td>
-								<span class="badge status-{request.status}">
-									{request.status}
-								</span>
-							</td>
-							<td>{fmtDate(request.createdAt)}</td>
+		<Card class="mb-6">
+			<SectionHeader
+				title="Schedule Edit Requests"
+				icon="calendar"
+				count={data.scheduleRequests.length}
+			/>
+			<div class="overflow-x-auto">
+				<table class={tableClass}>
+					<thead>
+						<tr class={theadRowClass}>
+							<th class={thClass}>Memorial</th>
+							<th class={thClass}>Request Details</th>
+							<th class={thClass}>Status</th>
+							<th class={thClass}>Created</th>
 						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
+					</thead>
+					<tbody>
+						{#each data.scheduleRequests as request, i (request.id ?? i)}
+							<tr class={tbodyRowClass}>
+								<td class={tdClass}>{request.memorialName}</td>
+								<td class={tdClass}>{request.requestDetails}</td>
+								<td class={tdClass}>
+									<Badge variant={badgeVariant(request.status)}>{request.status}</Badge>
+								</td>
+								<td class={tdClass}>{fmtDate(request.createdAt)}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		</Card>
 	{/if}
 
 	<!-- Admin Actions (if admin user) -->
 	{#if data.adminActions.length > 0}
-		<div class="card">
-			<h2>Admin Actions ({data.adminActions.length})</h2>
-			<table class="data-table">
-				<thead>
-					<tr>
-						<th>Action</th>
-						<th>Target Type</th>
-						<th>Target ID</th>
-						<th>Timestamp</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each data.adminActions as action}
-						<tr>
-							<td>{action.action}</td>
-							<td>{action.targetType}</td>
-							<td><code>{action.targetId}</code></td>
-							<td>{fmtDateTime(action.timestamp)}</td>
+		<Card class="mb-6">
+			<SectionHeader title="Admin Actions" icon="audit-logs" count={data.adminActions.length} />
+			<div class="overflow-x-auto">
+				<table class={tableClass}>
+					<thead>
+						<tr class={theadRowClass}>
+							<th class={thClass}>Action</th>
+							<th class={thClass}>Target Type</th>
+							<th class={thClass}>Target ID</th>
+							<th class={thClass}>Timestamp</th>
 						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
+					</thead>
+					<tbody>
+						{#each data.adminActions as action, i (action.id ?? i)}
+							<tr class={tbodyRowClass}>
+								<td class={tdClass}>{action.action}</td>
+								<td class={tdClass}>{action.targetType}</td>
+								<td class={tdClass}><code class="text-xs">{action.targetId}</code></td>
+								<td class={tdClass}>{fmtDateTime(action.timestamp)}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		</Card>
 	{/if}
-</AdminLayout>
-
-<style>
-	.card {
-		background: white;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.5rem;
-		padding: 1.5rem;
-		margin-bottom: 1.5rem;
-	}
-
-	.card h2 {
-		font-size: 1.25rem;
-		font-weight: 600;
-		margin-bottom: 1rem;
-		color: #1a202c;
-	}
-
-	.profile-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-		gap: 1rem;
-	}
-
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-	}
-
-	.field label {
-		font-size: 0.875rem;
-		font-weight: 500;
-		color: #718096;
-	}
-
-	.field span {
-		font-size: 1rem;
-		color: #1a202c;
-	}
-
-	.stats-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-		gap: 1.5rem;
-	}
-
-	.stat {
-		text-align: center;
-		padding: 1rem;
-		background: #f7fafc;
-		border-radius: 0.5rem;
-	}
-
-	.stat-value {
-		font-size: 2rem;
-		font-weight: 700;
-		color: #d5ba7f;
-	}
-
-	.stat-label {
-		font-size: 0.875rem;
-		color: #718096;
-		margin-top: 0.5rem;
-	}
-
-	.data-table {
-		width: 100%;
-		border-collapse: collapse;
-		font-size: 0.875rem;
-	}
-
-	.data-table thead {
-		background: #f7fafc;
-	}
-
-	.data-table th {
-		padding: 0.75rem 1rem;
-		text-align: left;
-		font-weight: 600;
-		color: #4a5568;
-		border-bottom: 2px solid #e2e8f0;
-	}
-
-	.data-table td {
-		padding: 0.75rem 1rem;
-		border-bottom: 1px solid #e2e8f0;
-	}
-
-	.data-table tbody tr:hover {
-		background: #f7fafc;
-	}
-
-	.badge {
-		display: inline-block;
-		padding: 0.25rem 0.75rem;
-		border-radius: 9999px;
-		font-size: 0.75rem;
-		font-weight: 600;
-	}
-
-	.badge.role-admin {
-		background: #fed7d7;
-		color: #c53030;
-	}
-
-	.badge.role-owner {
-		background: #c6f6d5;
-		color: #276749;
-	}
-
-	.badge.role-funeral_director {
-		background: #bee3f8;
-		color: #2c5282;
-	}
-
-	.badge.status-active {
-		background: #c6f6d5;
-		color: #276749;
-	}
-
-	.badge.status-suspended {
-		background: #fed7d7;
-		color: #c53030;
-	}
-
-	.badge.status-public {
-		background: #bee3f8;
-		color: #2c5282;
-	}
-
-	.badge.status-private {
-		background: #e2e8f0;
-		color: #4a5568;
-	}
-
-	.badge.payment-paid {
-		background: #c6f6d5;
-		color: #276749;
-	}
-
-	.badge.payment-unpaid {
-		background: #feebc8;
-		color: #c05621;
-	}
-
-	.badge.status-scheduled,
-	.badge.status-ready,
-	.badge.status-live {
-		background: #bee3f8;
-		color: #2c5282;
-	}
-
-	.badge.status-completed {
-		background: #e2e8f0;
-		color: #4a5568;
-	}
-
-	.badge.status-pending {
-		background: #feebc8;
-		color: #c05621;
-	}
-
-	.badge.status-approved {
-		background: #c6f6d5;
-		color: #276749;
-	}
-
-	.badge.status-denied {
-		background: #fed7d7;
-		color: #c53030;
-	}
-
-	.contact-line {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.5rem;
-		flex-wrap: wrap;
-	}
-
-	.family-contact {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.75rem;
-		margin-top: 1rem;
-		padding-top: 1rem;
-		border-top: 1px solid #e2e8f0;
-		font-size: 0.875rem;
-	}
-
-	.badge.email-sent {
-		background: #c6f6d5;
-		color: #276749;
-	}
-
-	.badge.email-failed {
-		background: #fed7d7;
-		color: #c53030;
-	}
-
-	.badge.email-mocked {
-		background: #e2e8f0;
-		color: #4a5568;
-	}
-
-	.btn-link {
-		color: #d5ba7f;
-		text-decoration: none;
-		margin-right: 1rem;
-		font-weight: 500;
-	}
-
-	.btn-link:hover {
-		text-decoration: underline;
-	}
-
-	.empty-state {
-		text-align: center;
-		padding: 2rem;
-		color: #a0aec0;
-	}
-
-	code {
-		background: #edf2f7;
-		padding: 0.125rem 0.375rem;
-		border-radius: 0.25rem;
-		font-size: 0.875rem;
-		font-family: 'Courier New', monospace;
-	}
-</style>
+</AdminPage>

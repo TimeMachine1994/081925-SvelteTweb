@@ -20,39 +20,41 @@
 				top: offsetPosition,
 				behavior: 'smooth'
 			});
-			
+
 			currentId = id;
 		}
 	}
 </script>
 
-<nav class="wiki-toc">
-	<h3 class="toc-title">Table of Contents</h3>
-	
+{#snippet entry(item: { id: string; text: string; level: number }, nested: boolean)}
+	<button
+		class="block w-full rounded px-2 py-1 text-left text-sm transition-colors {nested
+			? 'pl-5 text-xs'
+			: ''} {currentId === item.id
+			? 'bg-sky-50 font-medium text-sky-800'
+			: 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}"
+		onclick={() => scrollToHeading(item.id)}
+	>
+		{item.text}
+	</button>
+{/snippet}
+
+<nav class="rounded-lg border border-slate-200 bg-white p-4" aria-label="Table of contents">
+	<h3 class="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+		Table of Contents
+	</h3>
+
 	{#if items.length === 0}
-		<p class="toc-empty">No headings found</p>
+		<p class="text-sm text-slate-500 italic">No headings found</p>
 	{:else}
-		<ul class="toc-list">
-			{#each items as item}
-				<li class="toc-item level-{item.level}">
-					<button
-						onclick={() => scrollToHeading(item.id)}
-						class:active={currentId === item.id}
-					>
-						{item.text}
-					</button>
-					
+		<ul class="flex flex-col gap-0.5">
+			{#each items as item (item.id)}
+				<li>
+					{@render entry(item, false)}
 					{#if item.children.length > 0}
-						<ul class="toc-sublist">
-							{#each item.children as child}
-								<li class="toc-item level-{child.level}">
-									<button
-										onclick={() => scrollToHeading(child.id)}
-										class:active={currentId === child.id}
-									>
-										{child.text}
-									</button>
-								</li>
+						<ul class="flex flex-col gap-0.5">
+							{#each item.children as child (child.id)}
+								<li>{@render entry(child, true)}</li>
 							{/each}
 						</ul>
 					{/if}
@@ -61,87 +63,3 @@
 		</ul>
 	{/if}
 </nav>
-
-<style>
-	.wiki-toc {
-		position: sticky;
-		top: 2rem;
-		max-height: calc(100vh - 4rem);
-		overflow-y: auto;
-		padding: 1.5rem;
-		background: white;
-		border-radius: 0.5rem;
-		border: 1px solid #e5e7eb;
-	}
-
-	.toc-title {
-		font-size: 0.875rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		color: #6b7280;
-		margin-bottom: 1rem;
-		letter-spacing: 0.05em;
-	}
-
-	.toc-empty {
-		font-size: 0.875rem;
-		color: #9ca3af;
-		font-style: italic;
-	}
-
-	.toc-list {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-	}
-
-	.toc-sublist {
-		list-style: none;
-		padding-left: 1rem;
-		margin-top: 0.25rem;
-	}
-
-	.toc-item {
-		margin-bottom: 0.25rem;
-	}
-
-	.toc-item button {
-		width: 100%;
-		text-align: left;
-		padding: 0.5rem 0.75rem;
-		font-size: 0.875rem;
-		color: #4b5563;
-		background: transparent;
-		border: none;
-		border-left: 2px solid transparent;
-		cursor: pointer;
-		transition: all 0.2s;
-		border-radius: 0.25rem;
-	}
-
-	.toc-item button:hover {
-		background: #f3f4f6;
-		color: #d5ba7f;
-		border-left-color: #d5ba7f;
-	}
-
-	.toc-item button.active {
-		background: #fef3c7;
-		color: #92400e;
-		border-left-color: #d5ba7f;
-		font-weight: 500;
-	}
-
-	.toc-item.level-1 button {
-		font-weight: 500;
-	}
-
-	.toc-item.level-2 button {
-		padding-left: 1rem;
-	}
-
-	.toc-item.level-3 button {
-		padding-left: 1.5rem;
-		font-size: 0.8125rem;
-	}
-</style>

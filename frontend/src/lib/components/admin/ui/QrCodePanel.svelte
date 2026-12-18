@@ -81,7 +81,10 @@ should never leave this app). Offers print-quality PNG and SVG downloads.
 	{#if error}
 		<Alert variant="danger" title="QR code unavailable">{error}</Alert>
 	{:else if svgMarkup}
-		<div class="qr-preview rounded-md border border-slate-200 bg-white p-2" style="--qr-size: {size}px;">
+		<div
+			class="h-[200px] w-[200px] rounded-md border border-slate-200 bg-white p-2 sm:h-[var(--qr-size)] sm:w-[var(--qr-size)] [&_svg]:block [&_svg]:h-full [&_svg]:w-full"
+			style="--qr-size: {size}px;"
+		>
 			{@html svgMarkup}
 		</div>
 		<div class="flex gap-2">
@@ -89,27 +92,9 @@ should never leave this app). Offers print-quality PNG and SVG downloads.
 			<Button size="sm" variant="secondary" icon="download" onclick={downloadSvg}>SVG</Button>
 		</div>
 	{:else}
-		<div class="qr-preview animate-pulse rounded-md bg-slate-100" style="--qr-size: {size}px;"></div>
+		<div
+			class="h-[200px] w-[200px] animate-pulse rounded-md bg-slate-100 sm:h-[var(--qr-size)] sm:w-[var(--qr-size)]"
+			style="--qr-size: {size}px;"
+		></div>
 	{/if}
 </div>
-
-<style>
-	.qr-preview {
-		width: var(--qr-size);
-		height: var(--qr-size);
-	}
-
-	.qr-preview :global(svg) {
-		width: 100%;
-		height: 100%;
-		display: block;
-	}
-
-	/* Larger, easier-to-scan-off-a-phone-screen QR on small viewports. */
-	@media (max-width: 640px) {
-		.qr-preview {
-			width: 200px;
-			height: 200px;
-		}
-	}
-</style>

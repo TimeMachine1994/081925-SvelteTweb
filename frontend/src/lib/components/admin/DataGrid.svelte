@@ -2,15 +2,16 @@
 DATA GRID COMPONENT
 
 High-density table with:
-- Sortable/resizable columns
-- Multi-select with bulk actions
-- Inline editing
-- Virtual scrolling support
+- Sortable columns
+- Multi-select with bulk actions (bar shown only when `onBulkAction` is set)
+- Built-in "Export CSV" of the selected rows
 
 Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 -->
 <script lang="ts">
 	import BulkActionBar from './BulkActionBar.svelte';
+	import AdminIcon from './ui/AdminIcon.svelte';
+	import { downloadCsv, todayStamp, toCsv } from '$lib/admin/csv';
 
 	interface Column {
 		id: string;
@@ -20,26 +21,32 @@ Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 		minWidth?: number;
 		sortable?: boolean;
 		resizable?: boolean;
+		pinnable?: boolean;
 		pinned?: 'left' | 'right' | false;
 		formatter?: (value: any, row: any) => string;
 		onClick?: (row: any) => void;
 		align?: 'left' | 'center' | 'right';
+		/** Set false to leave the column out of CSV exports (e.g. action links). */
+		exportable?: boolean;
 	}
 
 	let {
 		columns = [],
 		data = [],
 		selectable = false,
-		selectedMemorials = $bindable(new Set()),
+		selected = $bindable(new Set()),
 		resourceType = 'memorial',
+		exportFilename = undefined,
 		onRowClick,
 		onBulkAction
 	}: {
 		columns: Column[];
 		data: any[];
 		selectable?: boolean;
-		selectedMemorials?: Set<string>;
+		selected?: Set<string>;
 		resourceType?: string;
+		/** Base filename (without date/extension) for "Export CSV". */
+		exportFilename?: string;
 		onRowClick?: (row: any) => void;
 		onBulkAction?: (action: string, ids: string[]) => void;
 	} = $props();
@@ -47,7 +54,6 @@ Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 	// State
 	let sortedColumn = $state<string | null>(null);
 	let sortDirection = $state<'asc' | 'desc'>('asc');
-	let columnWidths = $state<Map<string, number>>(new Map());
 
 	// Derived sorted data
 	let sortedData = $derived.by(() => {
@@ -67,9 +73,11 @@ Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 
 	// Select all checkbox - check against visible sorted data
 	let selectAll = $derived(
-		sortedData.length > 0 && 
-		sortedData.every((row) => selectedMemorials.has(row.id))
+		sortedData.length > 0 && sortedData.every((row) => selected.has(row.id))
 	);
+
+	const alignClass = (align?: string) =>
+		align === 'center' ? 'text-center' : align === 'right' ? 'text-right' : 'text-left';
 
 	function handleSort(column: Column) {
 		if (!column.sortable) return;
@@ -82,60 +90,68 @@ Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 		}
 	}
 
+	// Selection is replaced wholesale (new Set per change) so the bindable
+	// prop notifies the parent; a SvelteSet isn't needed.
+	function setSelected(next: Set<string>) {
+		selected = next;
+	}
+
 	function toggleSelectAll() {
-		// Check if all visible items are selected
-		const allSelected = sortedData.length > 0 && 
-			sortedData.every((row) => selectedMemorials.has(row.id));
-		
-		if (allSelected) {
-			// Deselect all visible items
-			sortedData.forEach((row) => selectedMemorials.delete(row.id));
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
+		const next = new Set(selected);
+		if (selectAll) {
+			sortedData.forEach((row) => next.delete(row.id));
 		} else {
-			// Select all visible items
-			sortedData.forEach((row) => selectedMemorials.add(row.id));
+			sortedData.forEach((row) => next.add(row.id));
 		}
-		selectedMemorials = selectedMemorials; // Trigger reactivity
+		setSelected(next);
 	}
 
 	function toggleSelection(id: string) {
-		if (selectedMemorials.has(id)) {
-			selectedMemorials.delete(id);
-		} else {
-			selectedMemorials.add(id);
-		}
-		selectedMemorials = selectedMemorials; // Trigger reactivity
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
+		const next = new Set(selected);
+		if (next.has(id)) next.delete(id);
+		else next.add(id);
+		setSelected(next);
+	}
+
+	function exportSelected() {
+		const rows = sortedData.filter((row) => selected.has(row.id));
+		const exportColumns = columns.filter((c) => c.exportable !== false);
+		const csv = toCsv(rows, exportColumns);
+		downloadCsv(`${exportFilename ?? resourceType}-${todayStamp()}.csv`, csv);
 	}
 
 	function handleBulkAction(action: string) {
-		if (onBulkAction) {
-			onBulkAction(action, Array.from(selectedMemorials));
+		const ids = Array.from(selected);
+		if (action === 'export') {
+			exportSelected();
+		} else {
+			onBulkAction?.(action, ids);
 		}
+		setSelected(new Set());
 	}
 </script>
 
-<div class="data-grid-container">
-	<!-- Bulk Actions Bar -->
-	{#if selectable && selectedMemorials.size > 0}
+<div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+	{#if selectable && onBulkAction && selected.size > 0}
 		<BulkActionBar
-			selectedCount={selectedMemorials.size}
+			selectedCount={selected.size}
 			{resourceType}
 			onAction={handleBulkAction}
-			onClear={() => {
-				selectedMemorials.clear();
-				selectedMemorials = selectedMemorials;
-			}}
+			onClear={() => setSelected(new Set())}
 		/>
 	{/if}
 
-	<!-- Data Grid -->
-	<div class="data-grid">
-		<table>
-			<thead>
+	<div class="overflow-x-auto">
+		<table class="w-full border-collapse text-sm">
+			<thead class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50">
 				<tr>
 					{#if selectable}
-						<th class="checkbox-cell">
+						<th class="w-10 px-3 py-2.5 text-center">
 							<input
 								type="checkbox"
+								class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-200"
 								checked={selectAll}
 								onclick={toggleSelectAll}
 								aria-label="Select all"
@@ -143,65 +159,70 @@ Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 						</th>
 					{/if}
 
-					{#each columns as column}
+					{#each columns as column (column.id)}
 						<th
-							class="header-cell"
-							class:sortable={column.sortable}
-							class:sorted={sortedColumn === column.field}
-							style="width: {columnWidths.get(column.id) || column.width || 150}px; text-align: {column.align || 'left'}"
+							class="px-4 py-2.5 text-xs font-semibold tracking-wide whitespace-nowrap text-slate-500 uppercase {alignClass(
+								column.align
+							)} {column.sortable ? 'cursor-pointer select-none hover:bg-slate-100' : ''}"
+							style="width: {column.width || 150}px"
+							aria-sort={sortedColumn === column.field
+								? sortDirection === 'asc'
+									? 'ascending'
+									: 'descending'
+								: undefined}
 							onclick={() => handleSort(column)}
 						>
-							<div class="header-content">
-								<span>{column.label}</span>
+							<span class="inline-flex items-center gap-1.5">
+								{column.label}
 								{#if column.sortable}
-									<span class="sort-icon">
-										{#if sortedColumn === column.field}
-											{sortDirection === 'asc' ? '↑' : '↓'}
-										{:else}
-											<span class="sort-placeholder">⇅</span>
-										{/if}
+									<span class={sortedColumn === column.field ? 'text-sky-600' : 'text-slate-300'}>
+										<AdminIcon
+											name={sortedColumn === column.field && sortDirection === 'desc'
+												? 'arrow-down'
+												: 'arrow-up'}
+											size={12}
+										/>
 									</span>
 								{/if}
-							</div>
+							</span>
 						</th>
 					{/each}
 				</tr>
 			</thead>
 
 			<tbody>
-				{#each sortedData as row}
+				{#each sortedData as row, i (row.id ?? i)}
 					<tr
-						class="data-row"
-						class:selected={selectedMemorials.has(row.id)}
-						class:clickable={onRowClick}
+						class="border-b border-slate-100 transition-colors last:border-b-0 hover:bg-slate-50 {selected.has(
+							row.id
+						)
+							? 'bg-sky-50'
+							: ''} {onRowClick ? 'cursor-pointer' : ''}"
 						onclick={(e) => {
 							// Don't trigger row click if clicking checkbox or if no handler
 							if (!onRowClick) return;
 							const target = e.target as HTMLElement;
-							if (target.tagName === 'INPUT' || target.closest('.checkbox-cell')) return;
+							if (target.closest('input, button, a')) return;
 							onRowClick(row);
 						}}
 					>
 						{#if selectable}
-							<td class="checkbox-cell" onclick={(e) => e.stopPropagation()}>
+							<td class="w-10 px-3 py-2.5 text-center">
 								<input
 									type="checkbox"
-									checked={selectedMemorials.has(row.id)}
+									class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-200"
+									checked={selected.has(row.id)}
 									onclick={() => toggleSelection(row.id)}
 									aria-label="Select row"
 								/>
 							</td>
 						{/if}
 
-						{#each columns as column}
-							<td
-								class="body-cell"
-								class:clickable-cell={!!column.onClick}
-								style="text-align: {column.align || 'left'}"
-							>
+						{#each columns as column (column.id)}
+							<td class="px-4 py-2.5 text-slate-700 {alignClass(column.align)}">
 								{#if column.onClick}
 									<button
-										class="cell-button"
+										class="rounded px-1.5 py-0.5 font-medium text-sky-700 hover:bg-sky-50 hover:underline"
 										type="button"
 										onclick={(event) => {
 											event.stopPropagation();
@@ -214,12 +235,10 @@ Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 											{row[column.field] ?? '-'}
 										{/if}
 									</button>
+								{:else if column.formatter}
+									{column.formatter(row[column.field], row)}
 								{:else}
-									{#if column.formatter}
-										{column.formatter(row[column.field], row)}
-									{:else}
-										{row[column.field] ?? '-'}
-									{/if}
+									{row[column.field] ?? '-'}
 								{/if}
 							</td>
 						{/each}
@@ -228,11 +247,11 @@ Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 
 				{#if sortedData.length === 0}
 					<tr>
-						<td colspan={columns.length + (selectable ? 1 : 0)} class="empty-state">
-							<div class="empty-content">
-								<span class="empty-icon">📭</span>
-								<p>No data found</p>
-							</div>
+						<td
+							colspan={columns.length + (selectable ? 1 : 0)}
+							class="px-4 py-12 text-center text-sm text-slate-500"
+						>
+							No data found
 						</td>
 					</tr>
 				{/if}
@@ -240,168 +259,8 @@ Based on ADMIN_REFACTOR_2_DATA_OPERATIONS.md
 		</table>
 	</div>
 
-	<!-- Pagination -->
-	<div class="grid-footer">
-		<div class="row-count">{sortedData.length} items</div>
+	<div class="border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-500">
+		{sortedData.length}
+		{sortedData.length === 1 ? 'item' : 'items'}
 	</div>
 </div>
-
-<style>
-	.data-grid-container {
-		background: white;
-		border: 1px solid #e2e8f0;
-		border-radius: 0.5rem;
-		overflow: hidden;
-	}
-
-	.data-grid {
-		overflow-x: auto;
-	}
-
-	table {
-		width: 100%;
-		border-collapse: collapse;
-	}
-
-	thead {
-		background: #f7fafc;
-		border-bottom: 2px solid #e2e8f0;
-		position: sticky;
-		top: 0;
-		z-index: 10;
-	}
-
-	.header-cell {
-		padding: 0.75rem 1rem;
-		text-align: left;
-		font-size: 0.8125rem;
-		font-weight: 600;
-		color: #4a5568;
-		border-right: 1px solid #e2e8f0;
-		white-space: nowrap;
-	}
-
-	.header-cell:last-child {
-		border-right: none;
-	}
-
-	.header-cell.sortable {
-		cursor: pointer;
-		user-select: none;
-	}
-
-	.header-cell.sortable:hover {
-		background: #edf2f7;
-	}
-
-	.header-content {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.sort-icon {
-		color: #3182ce;
-		font-size: 0.75rem;
-	}
-
-	.sort-placeholder {
-		color: #cbd5e0;
-	}
-
-	.checkbox-cell {
-		width: 40px;
-		padding: 0.75rem;
-		text-align: center;
-	}
-
-	.data-row {
-		border-bottom: 1px solid #e2e8f0;
-		transition: background 0.15s;
-	}
-
-	.data-row:hover {
-		background: #f7fafc;
-	}
-
-	.data-row.clickable:hover {
-		cursor: pointer;
-	}
-
-	.data-row.selected {
-		background: #ebf8ff;
-	}
-
-	.checkbox-cell {
-		cursor: pointer;
-	}
-
-	.body-cell {
-		padding: 0.75rem 1rem;
-		font-size: 0.875rem;
-		color: #2d3748;
-		border-right: 1px solid #f7fafc;
-	}
-
-	.body-cell.clickable-cell {
-		padding: 0;
-	}
-
-	.cell-button {
-		width: 100%;
-		padding: 0.5rem 1rem;
-		margin: 0;
-		background: none;
-		border: none;
-		text-align: inherit;
-		font: inherit;
-		color: inherit;
-		cursor: pointer;
-		border-radius: 999px;
-		transition: background-color 0.15s ease, color 0.15s ease;
-	}
-
-	.cell-button:hover {
-		background-color: #edf2f7;
-	}
-
-	.body-cell:last-child {
-		border-right: none;
-	}
-
-	.empty-state {
-		padding: 3rem;
-		text-align: center;
-	}
-
-	.empty-content {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 1rem;
-		color: #a0aec0;
-	}
-
-	.empty-icon {
-		font-size: 3rem;
-	}
-
-	.empty-content p {
-		margin: 0;
-		font-size: 0.875rem;
-	}
-
-	.grid-footer {
-		padding: 0.75rem 1rem;
-		border-top: 1px solid #e2e8f0;
-		background: #f7fafc;
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-	}
-
-	.row-count {
-		font-size: 0.8125rem;
-		color: #718096;
-	}
-</style>

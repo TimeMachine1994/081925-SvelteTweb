@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Card, SectionHeader, Button, Alert, CopyButton, ConfirmDialog } from './ui';
+	import { AdminIcon, Card, SectionHeader, Button, Alert, CopyButton, ConfirmDialog } from './ui';
 	import { memorialPublicUrl, PUBLIC_SITE_ORIGIN } from '$lib/utils/memorial-url';
 	import { adminToast } from '$lib/stores/adminToast';
 
@@ -277,9 +277,13 @@
 				{#if changeUrlChecking}
 					<p class="mt-1 text-xs text-slate-500">Checking availability…</p>
 				{:else if changeUrlAvailable === true}
-					<p class="mt-1 text-xs text-green-700">✓ Available</p>
+					<p class="mt-1 inline-flex items-center gap-1 text-xs text-green-700">
+						<AdminIcon name="check" size={12} /> Available
+					</p>
 				{:else if changeUrlAvailable === false}
-					<p class="mt-1 text-xs text-red-600">✕ Already in use</p>
+					<p class="mt-1 inline-flex items-center gap-1 text-xs text-red-600">
+						<AdminIcon name="close" size={12} /> Already in use
+					</p>
 				{/if}
 				{#if changeUrlError}<p class="mt-1 text-xs text-red-600">{changeUrlError}</p>{/if}
 			</div>
@@ -328,9 +332,13 @@
 				{#if mirrorChecking}
 					<p class="mt-1 text-xs text-slate-500">Checking availability…</p>
 				{:else if mirrorAvailable === true}
-					<p class="mt-1 text-xs text-green-700">✓ Available</p>
+					<p class="mt-1 inline-flex items-center gap-1 text-xs text-green-700">
+						<AdminIcon name="check" size={12} /> Available
+					</p>
 				{:else if mirrorAvailable === false}
-					<p class="mt-1 text-xs text-red-600">✕ Already in use</p>
+					<p class="mt-1 inline-flex items-center gap-1 text-xs text-red-600">
+						<AdminIcon name="close" size={12} /> Already in use
+					</p>
 				{/if}
 				{#if mirrorError}<p class="mt-1 text-xs text-red-600">{mirrorError}</p>{/if}
 			</div>

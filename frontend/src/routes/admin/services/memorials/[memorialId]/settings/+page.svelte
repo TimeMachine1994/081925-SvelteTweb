@@ -1,11 +1,18 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
 	import { adminToast } from '$lib/stores/adminToast';
-	import { Card, SectionHeader, Button, Alert, ConfirmDialog } from '$lib/components/admin/ui';
+	import {
+		Card,
+		SectionHeader,
+		Button,
+		Alert,
+		ConfirmDialog,
+		inputClass
+	} from '$lib/components/admin/ui';
 	import SlugManager from '$lib/components/admin/SlugManager.svelte';
 
 	let { data } = $props();
-	const { memorial } = data;
+	const memorial = $derived(data.memorial);
 
 	// ─── Owner assignment ──────────────────────────────────────────────
 	let showAssignOwner = $state(false);
@@ -46,7 +53,13 @@
 	let isEditingDisplay = $state(false);
 	let isSavingDisplay = $state(false);
 	let displayError = $state<string | null>(null);
-	let customTitleInput = $state(memorial.customTitle || '');
+	let customTitleInput = $state('');
+
+	function startDisplayEdit() {
+		customTitleInput = memorial.customTitle || '';
+		displayError = null;
+		isEditingDisplay = true;
+	}
 
 	async function handleSaveDisplaySettings() {
 		isSavingDisplay = true;
@@ -148,7 +161,12 @@
 		{/if}
 	</p>
 	<div class="mt-3">
-		<Button size="sm" variant="secondary" onclick={() => (showAssignOwner = !showAssignOwner)}>
+		<Button
+			size="sm"
+			variant="secondary"
+			icon="user"
+			onclick={() => (showAssignOwner = !showAssignOwner)}
+		>
 			{memorial.ownerUid ? 'Change Owner' : 'Assign Owner'}
 		</Button>
 	</div>
@@ -162,14 +180,9 @@
 				placeholder="family@example.com"
 				bind:value={assignEmail}
 				required
-				class="w-full rounded-md border border-slate-300 px-3 py-2 text-base focus:border-sky-500 focus:ring-2 focus:ring-sky-200 focus:outline-none"
+				class={inputClass}
 			/>
-			<input
-				type="text"
-				placeholder="Name (optional)"
-				bind:value={assignName}
-				class="w-full rounded-md border border-slate-300 px-3 py-2 text-base focus:border-sky-500 focus:ring-2 focus:ring-sky-200 focus:outline-none"
-			/>
+			<input type="text" placeholder="Name (optional)" bind:value={assignName} class={inputClass} />
 			<div class="flex flex-wrap gap-2">
 				<Button type="submit" variant="primary" loading={isAssigning} class="min-h-11 sm:min-h-0">
 					Save
@@ -200,8 +213,7 @@
 	<SectionHeader title="Display Settings" icon="settings-gear">
 		{#snippet actions()}
 			{#if !isEditingDisplay}
-				<Button size="sm" variant="secondary" onclick={() => (isEditingDisplay = true)}>Edit</Button
-				>
+				<Button size="sm" variant="secondary" onclick={startDisplayEdit}>Edit</Button>
 			{/if}
 		{/snippet}
 	</SectionHeader>
@@ -222,7 +234,7 @@
 				placeholder={`Override the default title (e.g., 'Celebrating the Life of ${memorial.lovedOneName}')`}
 				disabled={isSavingDisplay}
 				maxlength="200"
-				class="w-full rounded-md border border-slate-300 px-3 py-2 text-base focus:border-sky-500 focus:ring-2 focus:ring-sky-200 focus:outline-none"
+				class={inputClass}
 			/>
 			<p class="text-xs text-slate-500">
 				Leave blank to use "{memorial.lovedOneName}" as the title
